@@ -758,3 +758,88 @@ def test_phone_comfortable_shows_all_events_plus_n_only_in_compact(live_server, 
     assert desktop["chipCount"] >= 6
     for title in expected:
         assert any(title in text for text in desktop["titles"]), title
+
+
+def test_desktop_agenda_intermediate_width_persists(live_server, client):
+    """בדסקטופ אפשר לבחור רוחב ביניים, והוא נשמר במכשיר. הטלפון לא מושפע."""
+    today = dt.date.today()
+    _seed(client, today)
+
+    with sync_playwright() as p:
+        browser, page = _launch(
+            p,
+            viewport={"width": 1400, "height": 900},
+            locale="he-IL",
+        )
+        try:
+            page.goto(live_server + "/", wait_until="domcontentloaded")
+            page.wait_for_selector(".infinite-calendar:not(.is-booting)", timeout=20000)
+            page.wait_for_selector(".agenda-event", timeout=10000)
+
+            default_w = page.evaluate(
+                "document.getElementById('day-agenda').getBoundingClientRect().width"
+            )
+            assert 270 <= default_w <= 390
+
+            mid = page.evaluate("""() => {
+                const cal = document.querySelector('.infinite-calendar');
+                const inner = cal.clientWidth
+                    - (parseFloat(getComputedStyle(cal).paddingLeft) || 0)
+                    - (parseFloat(getComputedStyle(cal).paddingRight) || 0);
+                setDesktopAgendaWidth(Math.round(inner * 0.18));
+                return {
+                    width: document.getElementById('day-agenda').getBoundingClientRect().width,
+                    share: localStorage.getItem('heb-cal-agenda-panel-share'),
+                    collapsed: localStorage.getItem('heb-cal-agenda-collapsed'),
+                    phoneSplit: localStorage.getItem('heb-cal-agenda-split'),
+                    classCollapsed: cal.classList.contains('is-agenda-collapsed'),
+                    handle: getComputedStyle(document.getElementById('agenda-resize')).display,
+                };
+            }""")
+            assert 140 <= mid["width"] <= 260, mid
+            assert abs(mid["width"] - default_w) > 20
+            assert mid["share"] is not None
+            assert 0.12 <= float(mid["share"]) <= 0.25
+            assert mid["collapsed"] in (None, "0")
+            assert mid["phoneSplit"] is None
+            assert mid["classCollapsed"] is False
+            assert mid["handle"] == "none"
+
+            saved = mid["width"]
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_selector(".infinite-calendar:not(.is-booting)", timeout=20000)
+            again = page.evaluate("""() => ({
+                width: document.getElementById('day-agenda').getBoundingClientRect().width,
+                share: localStorage.getItem('heb-cal-agenda-panel-share'),
+                collapsed: document.querySelector('.infinite-calendar')
+                    .classList.contains('is-agenda-collapsed'),
+            })""")
+            assert abs(again["width"] - saved) <= 3, again
+            assert again["share"] == mid["share"]
+            assert again["collapsed"] is False
+
+            page.locator("#day-agenda-toggle").focus()
+            page.keyboard.press("ArrowRight")
+            wider = page.evaluate(
+                "document.getElementById('day-agenda').getBoundingClientRect().width"
+            )
+            assert wider > saved + 8
+
+            page.keyboard.press("Home")
+            page.wait_for_function(
+                "() => document.getElementById('day-agenda').getBoundingClientRect().width < 2"
+            )
+            assert page.evaluate(
+                "document.querySelector('.infinite-calendar').classList.contains('is-agenda-collapsed')"
+            )
+
+            page.keyboard.press("End")
+            page.wait_for_function(
+                "() => document.getElementById('day-agenda').getBoundingClientRect().width > 270"
+            )
+            opened = page.evaluate(
+                "document.getElementById('day-agenda').getBoundingClientRect().width"
+            )
+            assert opened > default_w + 20
+        finally:
+            browser.close()

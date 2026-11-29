@@ -379,6 +379,7 @@ let debounceTimeout;
 const COLOR_OPACITY = 0.8;  // קבוע גלובלי לרמת השקיפות
 const LIST_PREFS_KEY = 'hebCal.eventsListPrefs';
 const SECTION_KEYS = ['past', 'today', 'future', 'recurring'];
+const DEFAULT_SECTION_ORDER = ['future', 'today', 'past', 'recurring'];
 const CATEGORY_META = {
     past: { label: 'אירועים שעברו', rowClass: 'event-row-past', badgeClass: 'event-status-past', badgeText: 'עבר', separatorClass: 'events-time-separator-past' },
     today: { label: 'היום', rowClass: 'event-row-today', badgeClass: 'event-status-today', badgeText: 'היום', separatorClass: 'events-time-separator-today' },
@@ -393,6 +394,9 @@ let pageSize = 20;
 let sortOrder = 'desc';
 /** ברירת מחדל: עבר סגור; היום/עתיד/חוזרים פתוחים */
 let sectionOpen = { past: false, today: true, future: true, recurring: true };
+let sectionOrder = DEFAULT_SECTION_ORDER.slice();
+let sectionReorderDrag = null;
+let sectionReorderListenersBound = false;
 
 function getTodayDateStr() {
     const parts = new Intl.DateTimeFormat('en-GB', {
@@ -451,6 +455,7 @@ function loadListPrefs() {
         } else if (typeof prefs.recurringOpen === 'boolean') {
             sectionOpen.recurring = prefs.recurringOpen;
         }
+        sectionOrder = normalizeSectionOrder(prefs.sectionOrder);
     } catch (error) {
         console.warn('לא ניתן לטעון העדפות רשימה:', error);
     }
@@ -462,10 +467,249 @@ function saveListPrefs() {
             pageSize,
             sortOrder,
             sectionOpen: { ...sectionOpen },
+            sectionOrder: sectionOrder.slice(),
         }));
     } catch (error) {
         console.warn('לא ניתן לשמור העדפות רשימה:', error);
     }
+}
+
+function normalizeSectionOrder(raw) {
+    const seen = new Set();
+    const next = [];
+    if (Array.isArray(raw)) {
+        raw.forEach((key) => {
+            if (SECTION_KEYS.includes(key) && !seen.has(key)) {
+                seen.add(key);
+                next.push(key);
+            }
+        });
+    }
+    DEFAULT_SECTION_ORDER.forEach((key) => {
+        if (!seen.has(key)) {
+            next.push(key);
+        }
+    });
+    return next;
+}
+
+function visibleSectionKeys() {
+    return sectionOrder.filter((key) => (sectionEvents[key] || []).length > 0);
+}
+
+function applyVisibleSectionOrder(visibleKeys) {
+    const validVisible = [];
+    const seen = new Set();
+    (visibleKeys || []).forEach((key) => {
+        if (SECTION_KEYS.includes(key) && !seen.has(key)) {
+            seen.add(key);
+            validVisible.push(key);
+        }
+    });
+    const next = sectionOrder.slice();
+    const slots = [];
+    next.forEach((key, idx) => {
+        if (validVisible.includes(key)) {
+            slots.push(idx);
+        }
+    });
+    validVisible.forEach((key) => {
+        if (!next.includes(key)) {
+            next.push(key);
+            slots.push(next.length - 1);
+        }
+    });
+    validVisible.forEach((key, i) => {
+        if (i < slots.length) {
+            next[slots[i]] = key;
+        }
+    });
+    sectionOrder = normalizeSectionOrder(next);
+    return sectionOrder;
+}
+
+function commitSectionOrderFromDom() {
+    const keys = [...document.querySelectorAll('#eventsTable > tr.events-section-row')].map((row) => {
+        const node = row.querySelector('[data-section]');
+        return node ? node.getAttribute('data-section') : null;
+    }).filter((key) => SECTION_KEYS.includes(key));
+    applyVisibleSectionOrder(keys);
+    saveListPrefs();
+    renderEventsPage();
+}
+
+function moveVisibleSection(key, delta) {
+    const vis = visibleSectionKeys();
+    const idx = vis.indexOf(key);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= vis.length) {
+        return false;
+    }
+    const next = vis.slice();
+    const [item] = next.splice(idx, 1);
+    next.splice(target, 0, item);
+    applyVisibleSectionOrder(next);
+    saveListPrefs();
+    renderEventsPage();
+    const handle = document.querySelector(`.events-section-drag-handle[data-section="${key}"]`);
+    if (handle) {
+        handle.focus();
+    }
+    return true;
+}
+
+function stepSectionReorder(clientY) {
+    if (!sectionReorderDrag) {
+        return;
+    }
+    if (!sectionReorderDrag.moved && Math.abs(clientY - sectionReorderDrag.y) < 8) {
+        return;
+    }
+    if (!sectionReorderDrag.moved) {
+        sectionReorderDrag.moved = true;
+        sectionReorderDrag.row.classList.add('is-section-dragging');
+        document.body.classList.add('is-events-section-reordering');
+    }
+    const tbodyEl = document.getElementById('eventsTable');
+    if (!tbodyEl) {
+        return;
+    }
+    const rows = [...tbodyEl.querySelectorAll(':scope > tr.events-section-row')];
+    let insertBefore = null;
+    for (const other of rows) {
+        if (other === sectionReorderDrag.row) {
+            continue;
+        }
+        const box = other.getBoundingClientRect();
+        if (clientY < box.top + box.height / 2) {
+            insertBefore = other;
+            break;
+        }
+    }
+    if (insertBefore) {
+        if (sectionReorderDrag.row.nextElementSibling !== insertBefore) {
+            tbodyEl.insertBefore(sectionReorderDrag.row, insertBefore);
+        }
+    } else if (rows.length && rows[rows.length - 1] !== sectionReorderDrag.row) {
+        tbodyEl.appendChild(sectionReorderDrag.row);
+    }
+}
+
+function isActiveSectionPointer(event) {
+    if (!sectionReorderDrag || !event) {
+        return Boolean(sectionReorderDrag);
+    }
+    if (!event.pointerId || !sectionReorderDrag.id) {
+        return true;
+    }
+    return event.pointerId === sectionReorderDrag.id;
+}
+
+function finishSectionReorder(event) {
+    if (!sectionReorderDrag) {
+        return;
+    }
+    if (event && !isActiveSectionPointer(event)) {
+        return;
+    }
+    const info = sectionReorderDrag;
+    sectionReorderDrag = null;
+    info.row.classList.remove('is-section-dragging');
+    document.body.classList.remove('is-events-section-reordering');
+    if (info.handle) {
+        try {
+            info.handle.releasePointerCapture(info.id);
+        } catch (error) {
+            console.warn('שחרור גרירת מקטע:', error);
+        }
+    }
+    if (!info.moved) {
+        return;
+    }
+    commitSectionOrderFromDom();
+}
+
+function bindSectionReorderListeners() {
+    if (sectionReorderListenersBound) {
+        return;
+    }
+    sectionReorderListenersBound = true;
+    document.addEventListener('pointermove', (event) => {
+        if (!isActiveSectionPointer(event)) {
+            return;
+        }
+        event.preventDefault();
+        stepSectionReorder(event.clientY);
+    }, { capture: true, passive: false });
+    document.addEventListener('pointerup', finishSectionReorder, { capture: true });
+    document.addEventListener('pointercancel', finishSectionReorder, { capture: true });
+}
+
+function bindSectionReorder(tbody) {
+    bindSectionReorderListeners();
+    tbody.querySelectorAll('.events-section-drag-handle').forEach((handle) => {
+        handle.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+        });
+        handle.addEventListener('pointerdown', (event) => {
+            if (event.button !== undefined && event.button !== 0) {
+                return;
+            }
+            const row = handle.closest('tr.events-section-row');
+            if (!row) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            try {
+                handle.setPointerCapture(event.pointerId);
+            } catch (error) {
+                console.warn('תפיסת גרירת מקטע:', error);
+            }
+            sectionReorderDrag = {
+                id: event.pointerId,
+                handle,
+                row,
+                y: event.clientY,
+                moved: false,
+            };
+        });
+        handle.addEventListener('keydown', (event) => {
+            const key = handle.getAttribute('data-section');
+            if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                moveVisibleSection(key, -1);
+            } else if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                moveVisibleSection(key, 1);
+            } else if (event.key === 'Home') {
+                event.preventDefault();
+                const vis = visibleSectionKeys();
+                if (vis[0] !== key) {
+                    applyVisibleSectionOrder([key, ...vis.filter((item) => item !== key)]);
+                    saveListPrefs();
+                    renderEventsPage();
+                    const next = document.querySelector(`.events-section-drag-handle[data-section="${key}"]`);
+                    if (next) {
+                        next.focus();
+                    }
+                }
+            } else if (event.key === 'End') {
+                event.preventDefault();
+                const vis = visibleSectionKeys();
+                if (vis[vis.length - 1] !== key) {
+                    applyVisibleSectionOrder([...vis.filter((item) => item !== key), key]);
+                    saveListPrefs();
+                    renderEventsPage();
+                    const next = document.querySelector(`.events-section-drag-handle[data-section="${key}"]`);
+                    if (next) {
+                        next.focus();
+                    }
+                }
+            }
+        });
+    });
 }
 
 function eventIsRecurringMaster(event) {
@@ -816,7 +1060,7 @@ function updateListSummary() {
         info.textContent = 'אין אירועים';
         return;
     }
-    const parts = SECTION_KEYS
+    const parts = sectionOrder
         .filter((key) => (sectionEvents[key] || []).length)
         .map((key) => `${CATEGORY_META[key].label}: ${(sectionEvents[key] || []).length}`);
     info.textContent = `${total} אירועים · ${parts.join(' · ')}`;
@@ -842,6 +1086,9 @@ function buildSectionHtml(key) {
                     <summary class="events-section-summary">
                         ${meta.label}
                         <span class="events-section-count">(${events.length})</span>
+                        <button type="button" class="events-section-drag-handle" data-section="${key}" draggable="false" aria-label="גרור לשינוי סדר המקטע" title="גרור לשינוי סדר">
+                            <span class="events-section-drag-dots" aria-hidden="true"></span>
+                        </button>
                     </summary>
                     <div class="events-section-list">
                         <table class="table table-hover events-section-table mb-0">
@@ -872,8 +1119,7 @@ function renderEventsPage() {
         return;
     }
 
-    // סדר תצוגה: עתיד → היום → עבר → חוזרים
-    const order = ['future', 'today', 'past', 'recurring'];
+    const order = normalizeSectionOrder(sectionOrder);
     tbody.innerHTML = order.map((key) => buildSectionHtml(key)).join('');
 
     tbody.querySelectorAll('.events-section-details').forEach((details) => {
@@ -898,6 +1144,7 @@ function renderEventsPage() {
             renderEventsPage();
         });
     });
+    bindSectionReorder(tbody);
 }
 
 function updateTable(events, options = {}) {

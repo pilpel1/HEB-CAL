@@ -417,6 +417,11 @@
     min-height: 1.45em;
     visibility: hidden;
     pointer-events: none;
+    flex: 0 0 auto;
+}
+
+.multi-day-rail .event-item {
+    flex: 0 0 auto;
 }
 
 /*
@@ -1113,6 +1118,28 @@
         white-space: nowrap;
     }
 
+    /*
+     * הספייסר חייב להיות באותה קופסה כמו צ'יפ רב-יומי בטלפון.
+     * בלי זה (font 16px / min-height 1.45em) הנתיב יורד ~10px, או נמעך ל-0.
+     * ::before נותן שורת טקסט כמו לצ'יפ, כולל כש-min-height: 0.
+     */
+    .multi-day-rail .event-lane-spacer {
+        font-size: 0.65rem;
+        padding: 0 1px;
+        margin: 0;
+        line-height: 1.2;
+        min-height: 0;
+        height: auto;
+        border-radius: 2px;
+        border: 1px solid transparent;
+        box-sizing: border-box;
+        flex: 0 0 auto;
+    }
+
+    .multi-day-rail .event-lane-spacer::before {
+        content: "\00a0";
+    }
+
     .cell-more {
         font-size: 0.72rem;
         line-height: 1.2;
@@ -1483,9 +1510,17 @@
         background: #fff;
         color: #334155;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-        cursor: pointer;
+        cursor: col-resize;
+        touch-action: none;
+        user-select: none;
         transform: translateY(-50%);
         transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .infinite-calendar.is-agenda-resizing .day-agenda,
+    .infinite-calendar.is-agenda-resizing .day-agenda-head,
+    .infinite-calendar.is-agenda-resizing .day-agenda-list {
+        transition: none;
     }
 
     .day-agenda-toggle svg {

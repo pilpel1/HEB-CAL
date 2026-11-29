@@ -223,3 +223,18 @@ def test_page_zoom_skips_custom_gestures_and_allows_pan(client):
     # המפריד התחתון נשאר בר גרירה
     assert "agenda-resize-grip" in html
     assert 'id="agenda-resize"' in html
+
+
+def test_phone_multi_day_spacer_matches_chip_box():
+    css = CALENDAR_CSS.read_text(encoding="utf-8")
+    render = EVENT_RENDER.read_text(encoding="utf-8")
+    phone = css.split("@media (max-width: 480px)", 1)[1].split("@media", 1)[0]
+    spacer = phone.split(".multi-day-rail .event-lane-spacer {", 1)[1].split("}", 1)[0]
+    assert "font-size: 0.65rem" in spacer
+    assert "line-height: 1.2" in spacer
+    assert "padding: 0 1px" in spacer
+    assert "margin: 0" in spacer
+    assert "border: 1px solid transparent" in spacer
+    assert 'content: "\\00a0"' in phone
+    assert "event-lane-spacer" in render
+    assert "flex: 0 0 auto" in css

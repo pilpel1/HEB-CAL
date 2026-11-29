@@ -194,6 +194,10 @@ def test_desktop_agenda_collapse_is_stored_and_stays_collapsed_on_select(client)
     assert "function setAgendaCollapsed" in agenda
     assert "function applyAgendaCollapsed" in agenda
     assert "heb-cal-agenda-collapsed" in agenda
+    assert "heb-cal-agenda-panel-share" in agenda
+    assert "function setDesktopAgendaWidth" in agenda
+    assert "col-resize" in side
+    assert "is-agenda-resizing" in side
     assert "animateAgendaPanel" in agenda
     select = agenda.split("function selectAgendaDay", 1)[1].split("function initDayAgenda", 1)[0]
     assert "setAgendaCollapsed" not in select

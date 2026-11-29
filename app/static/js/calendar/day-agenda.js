@@ -252,12 +252,115 @@ function writeAgendaCollapsed(collapsed) {
     }
 }
 
-/** רוחב העמודה הפתוחה: אותו חשבון כמו clamp(280px, 25%, 380px) על רוחב הכרטיס. */
-function agendaOpenPx(cal) {
+function desktopPanelInner(cal) {
     const style = getComputedStyle(cal);
     const pad = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-    const inner = Math.max(0, cal.clientWidth - pad);
+    return Math.max(0, cal.clientWidth - pad);
+}
+
+function desktopPanelMaxPx(inner) {
+    return Math.round(Math.max(280, inner * 0.55));
+}
+
+function desktopDefaultPx(inner) {
     return Math.round(Math.min(380, Math.max(280, inner * 0.25)));
+}
+
+function clampDesktopPanelPx(px, inner) {
+    if (inner <= 0) {
+        return 0;
+    }
+    return Math.max(0, Math.min(desktopPanelMaxPx(inner), Math.round(px)));
+}
+
+function snapDesktopPanelPx(px, inner) {
+    const clamped = clampDesktopPanelPx(px, inner);
+    if (clamped <= 40) {
+        return 0;
+    }
+    return clamped;
+}
+
+function readDesktopPanelShare() {
+    try {
+        const raw = localStorage.getItem('heb-cal-agenda-panel-share');
+        const value = Number(raw);
+        if (raw === null || raw === '' || !Number.isFinite(value)) {
+            return null;
+        }
+        return Math.min(1, Math.max(0, value));
+    } catch (error) {
+        return null;
+    }
+}
+
+function writeDesktopPanelShare(share) {
+    try {
+        localStorage.setItem('heb-cal-agenda-panel-share', String(share));
+    } catch (error) {
+        /* מצב פרטי */
+    }
+}
+
+function desktopShareFromPx(px, inner) {
+    if (inner <= 0) {
+        return 0;
+    }
+    return Math.min(1, Math.max(0, px / inner));
+}
+
+/** רוחב העמודה הפתוחה: שמור במכשיר, או clamp(280px, 25%, 380px). */
+function agendaOpenPx(cal) {
+    const inner = desktopPanelInner(cal);
+    const stored = readDesktopPanelShare();
+    if (stored != null && stored > 0.001) {
+        const px = snapDesktopPanelPx(inner * stored, inner);
+        if (px > 0) {
+            return px;
+        }
+    }
+    return desktopDefaultPx(inner);
+}
+
+function applyDesktopAgendaWidth(px, options) {
+    const cal = document.querySelector('.calendar-container.infinite-calendar');
+    if (!cal || !isDesktopAgenda()) {
+        return;
+    }
+    const live = Boolean(options && options.live);
+    const inner = desktopPanelInner(cal);
+    const next = live ? clampDesktopPanelPx(px, inner) : snapDesktopPanelPx(px, inner);
+    const collapsed = next <= 0;
+    cal.classList.toggle('is-agenda-resizing', live);
+    if (collapsed) {
+        agendaAnimToken += 1;
+        cal.style.removeProperty('--agenda-panel');
+        cal.classList.add('is-agenda-collapsed');
+        syncAgendaCollapsedChrome(true);
+        return;
+    }
+    cal.classList.remove('is-agenda-collapsed');
+    cal.style.setProperty('--agenda-panel', `${next}px`);
+    syncAgendaCollapsedChrome(false);
+}
+
+function setDesktopAgendaWidth(px) {
+    const cal = document.querySelector('.calendar-container.infinite-calendar');
+    if (!cal || !isDesktopAgenda()) {
+        return;
+    }
+    const inner = desktopPanelInner(cal);
+    const next = snapDesktopPanelPx(px, inner);
+    if (next <= 0) {
+        writeAgendaCollapsed(true);
+        applyDesktopAgendaWidth(0);
+        settleAgendaLayout();
+        return;
+    }
+    writeAgendaCollapsed(false);
+    writeDesktopPanelShare(desktopShareFromPx(next, inner));
+    applyDesktopAgendaWidth(next);
+    settleAgendaLayout();
 }
 
 function readAgendaPanelPx(cal) {
@@ -296,7 +399,11 @@ function animateAgendaPanel(cal, toPx, done) {
     const token = ++agendaAnimToken;
     const fromPx = readAgendaPanelPx(cal);
     if (Math.abs(fromPx - toPx) < 0.5) {
-        cal.style.removeProperty('--agenda-panel');
+        if (toPx <= 0.5 || readDesktopPanelShare() == null) {
+            cal.style.removeProperty('--agenda-panel');
+        } else {
+            cal.style.setProperty('--agenda-panel', `${Math.round(toPx)}px`);
+        }
         if (done) {
             done();
         }
@@ -317,7 +424,11 @@ function animateAgendaPanel(cal, toPx, done) {
             requestAnimationFrame(step);
             return;
         }
-        cal.style.removeProperty('--agenda-panel');
+        if (toPx <= 0.5 || readDesktopPanelShare() == null) {
+            cal.style.removeProperty('--agenda-panel');
+        } else {
+            cal.style.setProperty('--agenda-panel', `${Math.round(toPx)}px`);
+        }
         if (done) {
             done();
         }
@@ -361,8 +472,12 @@ function applyAgendaCollapsed(collapsed, options) {
     syncAgendaCollapsedChrome(on);
     if (!wantAnim || !isDesktopAgenda() || reduce) {
         agendaAnimToken += 1;
-        cal.style.removeProperty('--agenda-panel');
         cal.classList.toggle('is-agenda-collapsed', on);
+        if (on || readDesktopPanelShare() == null) {
+            cal.style.removeProperty('--agenda-panel');
+        } else {
+            cal.style.setProperty('--agenda-panel', `${agendaOpenPx(cal)}px`);
+        }
         if (wantAnim) {
             settleAgendaLayout();
         }
@@ -392,11 +507,104 @@ function bindAgendaToggle() {
         return;
     }
     toggle.dataset.bound = '1';
-    toggle.addEventListener('click', () => {
+    let drag = null;
+
+    toggle.addEventListener('click', (event) => {
         if (!isDesktopAgenda()) {
             return;
         }
+        if (toggle.dataset.suppressClick === '1') {
+            delete toggle.dataset.suppressClick;
+            event.preventDefault();
+            return;
+        }
         setAgendaCollapsed(!readAgendaCollapsed());
+    });
+
+    toggle.addEventListener('pointerdown', (event) => {
+        if (!isDesktopAgenda()) {
+            return;
+        }
+        if (event.button !== undefined && event.button !== 0) {
+            return;
+        }
+        if (isPageZoomed()) {
+            return;
+        }
+        const cal = document.querySelector('.calendar-container.infinite-calendar');
+        if (!cal) {
+            return;
+        }
+        toggle.setPointerCapture(event.pointerId);
+        drag = {
+            id: event.pointerId,
+            x: event.clientX,
+            startPx: readAgendaPanelPx(cal),
+            moved: false,
+        };
+    });
+
+    toggle.addEventListener('pointermove', (event) => {
+        if (!drag || event.pointerId !== drag.id || !isDesktopAgenda()) {
+            return;
+        }
+        if (!drag.moved && Math.abs(event.clientX - drag.x) < 6) {
+            return;
+        }
+        drag.moved = true;
+        agendaAnimToken += 1;
+        applyDesktopAgendaWidth(drag.startPx + (event.clientX - drag.x), { live: true });
+    });
+
+    const finishDrag = (event) => {
+        if (!drag || event.pointerId !== drag.id) {
+            return;
+        }
+        const info = drag;
+        drag = null;
+        const cal = document.querySelector('.calendar-container.infinite-calendar');
+        if (cal) {
+            cal.classList.remove('is-agenda-resizing');
+        }
+        if (!info.moved) {
+            return;
+        }
+        toggle.dataset.suppressClick = '1';
+        if (!cal || !isDesktopAgenda()) {
+            return;
+        }
+        const inner = desktopPanelInner(cal);
+        const next = snapDesktopPanelPx(info.startPx + (event.clientX - info.x), inner);
+        setDesktopAgendaWidth(next);
+    };
+    toggle.addEventListener('pointerup', finishDrag);
+    toggle.addEventListener('pointercancel', finishDrag);
+
+    toggle.addEventListener('keydown', (event) => {
+        if (!isDesktopAgenda()) {
+            return;
+        }
+        const cal = document.querySelector('.calendar-container.infinite-calendar');
+        if (!cal) {
+            return;
+        }
+        const inner = desktopPanelInner(cal);
+        const current = readAgendaCollapsed() ? 0 : readAgendaPanelPx(cal);
+        const step = Math.max(24, Math.round(inner * 0.05));
+        let next = current;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+            next = current + step;
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+            next = current - step;
+        } else if (event.key === 'Home') {
+            next = 0;
+        } else if (event.key === 'End') {
+            next = desktopPanelMaxPx(inner);
+        } else {
+            return;
+        }
+        event.preventDefault();
+        setDesktopAgendaWidth(next);
     });
 }
 
@@ -556,7 +764,25 @@ function syncCalendarFrame() {
     }
     if (!isCompactCalendar()) {
         cal.style.removeProperty('height');
-        applyAgendaSplit(activeAgendaShare());
+        if (cal.style.gridTemplateRows) {
+            cal.style.removeProperty('grid-template-rows');
+        }
+        if (isDesktopAgenda()) {
+            if (readAgendaCollapsed()) {
+                applyDesktopAgendaWidth(0);
+            } else {
+                const stored = readDesktopPanelShare();
+                if (stored == null) {
+                    cal.style.removeProperty('--agenda-panel');
+                    cal.classList.remove('is-agenda-collapsed');
+                    syncAgendaCollapsedChrome(false);
+                } else {
+                    applyDesktopAgendaWidth(desktopPanelInner(cal) * stored);
+                }
+            }
+        } else {
+            applyAgendaSplit(activeAgendaShare());
+        }
         return;
     }
     const vv = window.visualViewport;
