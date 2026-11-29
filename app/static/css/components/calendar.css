@@ -1531,6 +1531,15 @@
         transition: none;
     }
 
+    .infinite-calendar.is-agenda-resizing {
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    .infinite-calendar.is-agenda-resizing #calendar-stream {
+        overflow: hidden;
+    }
+
     .day-agenda-toggle-grip {
         width: 8px;
         height: 14px;

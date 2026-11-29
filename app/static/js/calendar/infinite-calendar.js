@@ -223,6 +223,9 @@ function onCalendarResize() {
         }
         return;
     }
+    if (typeof isDesktopAgendaResizing === 'function' && isDesktopAgendaResizing()) {
+        return;
+    }
     if (typeof syncCalendarFrame === 'function') {
         syncCalendarFrame();
     }
