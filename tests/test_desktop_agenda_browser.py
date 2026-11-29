@@ -357,11 +357,6 @@ def test_settings_hints_share_the_toggle_row(live_server):
             browser.close()
 
 
-def _matrix_sin(transform):
-    inner = transform.removeprefix("matrix(").removesuffix(")")
-    return float(inner.split(",")[1])
-
-
 def test_desktop_agenda_collapse_remembers_and_select_stays_closed(live_server, client):
     today = dt.date.today()
     _seed(client, today)
@@ -388,7 +383,8 @@ def test_desktop_agenda_collapse_remembers_and_select_stays_closed(live_server, 
                 const panel = getComputedStyle(document.querySelector('.day-agenda'));
                 const card = getComputedStyle(document.querySelector('.infinite-calendar'));
                 const frame = document.querySelector('.calendar-stream-frame').getBoundingClientRect();
-                const svg = getComputedStyle(document.querySelector('#day-agenda-toggle svg'));
+                const grip = document.querySelector('#day-agenda-toggle .day-agenda-toggle-grip');
+                const gripCs = grip ? getComputedStyle(grip) : null;
                 const seam = stream.left;
                 const mid = frame.top + frame.height / 2;
                 return {
@@ -397,7 +393,10 @@ def test_desktop_agenda_collapse_remembers_and_select_stays_closed(live_server, 
                     agendaW: agenda.width,
                     toggleH: toggle.height,
                     toggleW: toggle.width,
-                    chevron: parseFloat(svg.width),
+                    hasGrip: Boolean(grip),
+                    gripImage: gripCs ? gripCs.backgroundImage : '',
+                    hasChevronSvg: Boolean(document.querySelector('#day-agenda-toggle svg')),
+                    cursor: getComputedStyle(document.querySelector('.day-agenda-toggle')).cursor,
                     centered: Math.abs((toggle.top + toggle.height / 2) - mid) < 2,
                     straddles: toggle.left < seam - 1 && toggle.right > seam + 1,
                     centeredOnSeam: Math.abs((toggle.left + toggle.right) / 2 - seam) < 2,
@@ -405,16 +404,18 @@ def test_desktop_agenda_collapse_remembers_and_select_stays_closed(live_server, 
                     headBorder: parseFloat(head.borderBottomWidth) >= 1,
                     separated: panel.backgroundColor !== card.backgroundColor,
                     border: parseFloat(panel.borderInlineStartWidth) >= 1,
-                    arrow: svg.transform,
                     storage: localStorage.getItem('heb-cal-agenda-collapsed'),
                 };
             }""")
             assert open_state["expanded"] == "true"
-            assert open_state["label"] == "הסתר אירועי היום"
+            assert open_state["label"] == "גרור לשינוי רוחב אירועי היום"
             assert 270 <= open_state["agendaW"] <= 390
             assert 56 <= open_state["toggleH"] <= 64
             assert 16 <= open_state["toggleW"] <= 18
-            assert open_state["chevron"] >= 16
+            assert open_state["hasGrip"] is True
+            assert "radial-gradient" in open_state["gripImage"]
+            assert open_state["hasChevronSvg"] is False
+            assert open_state["cursor"] == "col-resize"
             assert open_state["centered"] is True
             assert open_state["straddles"] is True
             assert open_state["centeredOnSeam"] is True
@@ -423,7 +424,6 @@ def test_desktop_agenda_collapse_remembers_and_select_stays_closed(live_server, 
             assert open_state["separated"] is True
             assert open_state["border"] is True
             assert open_state["storage"] in (None, "0")
-            assert _matrix_sin(open_state["arrow"]) < -0.9
 
             samples = page.evaluate("""() => new Promise((resolve) => {
                 const widths = [];
@@ -448,7 +448,7 @@ def test_desktop_agenda_collapse_remembers_and_select_stays_closed(live_server, 
                 const stream = document.querySelector('.calendar-stream').getBoundingClientRect();
                 const frame = document.querySelector('.calendar-stream-frame').getBoundingClientRect();
                 const toggle = document.querySelector('.day-agenda-toggle').getBoundingClientRect();
-                const svg = getComputedStyle(document.querySelector('#day-agenda-toggle svg'));
+                const grip = document.querySelector('#day-agenda-toggle .day-agenda-toggle-grip');
                 const mid = frame.top + frame.height / 2;
                 const seam = frame.left;
                 return {
@@ -461,16 +461,17 @@ def test_desktop_agenda_collapse_remembers_and_select_stays_closed(live_server, 
                     streamRatio: stream.width / (card.width - pad),
                     toggleH: toggle.height,
                     toggleW: toggle.width,
+                    hasGrip: Boolean(grip),
+                    hasChevronSvg: Boolean(document.querySelector('#day-agenda-toggle svg')),
                     straddles: toggle.left < seam - 1 && toggle.right > seam + 1,
                     centeredOnSeam: Math.abs((toggle.left + toggle.right) / 2 - seam) < 2,
                     centered: Math.abs((toggle.top + toggle.height / 2) - mid) < 2,
-                    arrow: svg.transform,
                     storage: localStorage.getItem('heb-cal-agenda-collapsed'),
                 };
             }""")
             assert closed["collapsed"] is True
             assert closed["expanded"] == "false"
-            assert closed["label"] == "הצג אירועי היום"
+            assert closed["label"] == "גרור או לחץ להצגת אירועי היום"
             assert closed["hidden"] == "true"
             assert closed["inert"] is True
             assert closed["agendaW"] < 2
@@ -481,7 +482,8 @@ def test_desktop_agenda_collapse_remembers_and_select_stays_closed(live_server, 
             assert closed["centeredOnSeam"] is True
             assert closed["centered"] is True
             assert closed["storage"] == "1"
-            assert _matrix_sin(closed["arrow"]) > 0.9
+            assert closed["hasGrip"] is True
+            assert closed["hasChevronSvg"] is False
 
             page.click(f'td[data-date="{tomorrow}"] .gregorian-date')
             page.wait_for_function(
@@ -531,7 +533,7 @@ def test_desktop_agenda_collapse_remembers_and_select_stays_closed(live_server, 
             })""")
             assert early["collapsed"] is True
             assert early["width"] < 2
-            assert early["label"] == "הצג אירועי היום"
+            assert early["label"] == "גרור או לחץ להצגת אירועי היום"
             page.wait_for_selector(".infinite-calendar:not(.is-booting)", timeout=20000)
             late = page.evaluate(
                 "document.getElementById('day-agenda').getBoundingClientRect().width"
@@ -843,3 +845,169 @@ def test_desktop_agenda_intermediate_width_persists(live_server, client):
             assert opened > default_w + 20
         finally:
             browser.close()
+
+
+def _visible_agenda_date(page):
+    return page.evaluate("""() => {
+        const stream = document.getElementById('calendar-stream');
+        const sr = stream.getBoundingClientRect();
+        const el = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
+        const td = el && el.closest('td[data-date]');
+        const toggle = document.getElementById('day-agenda-toggle');
+        const tr = toggle.getBoundingClientRect();
+        const grip = toggle.querySelector('.day-agenda-toggle-grip');
+        const gripCs = grip ? getComputedStyle(grip) : null;
+        return {
+            streamTop: stream.scrollTop,
+            pageTop: document.documentElement.scrollTop || document.body.scrollTop,
+            date: td && td.getAttribute('data-date'),
+            agendaW: document.getElementById('day-agenda').getBoundingClientRect().width,
+            collapsed: document.querySelector('.infinite-calendar').classList.contains('is-agenda-collapsed'),
+            hasGrip: Boolean(grip),
+            gripImage: gripCs ? gripCs.backgroundImage : '',
+            hasChevronSvg: Boolean(toggle.querySelector('svg')),
+            cursor: getComputedStyle(toggle).cursor,
+            cx: tr.left + tr.width / 2,
+            cy: tr.top + tr.height / 2,
+            left: tr.left + 3,
+            right: tr.right - 3,
+            hit: (() => {
+                const node = document.elementFromPoint(tr.left + tr.width / 2, tr.top + tr.height / 2);
+                return node && (node.id || node.className || node.tagName);
+            })(),
+        };
+    }""")
+
+
+def _wait_stream_idle(page):
+    last = None
+    stable = 0
+    for _ in range(50):
+        top = page.evaluate("document.getElementById('calendar-stream').scrollTop")
+        if top == last:
+            stable += 1
+            if stable >= 4:
+                return top
+        else:
+            stable = 0
+            last = top
+        page.wait_for_timeout(40)
+    return last
+
+
+def test_desktop_handle_is_grip_and_does_not_scroll_calendar(live_server, client):
+    """גלגלת/גרירה על ידית התפר לא מגלגלות את הלוח. הידית היא גריפ, לא חץ."""
+    today = dt.date.today()
+    _seed(client, today)
+
+    with sync_playwright() as p:
+        browser, page = _launch(
+            p,
+            viewport={"width": 1400, "height": 900},
+            locale="he-IL",
+        )
+        try:
+            page.goto(live_server + "/", wait_until="domcontentloaded")
+            page.wait_for_selector(".infinite-calendar:not(.is-booting)", timeout=20000)
+            page.wait_for_selector(".agenda-event", timeout=10000)
+            _wait_stream_idle(page)
+
+            before = _visible_agenda_date(page)
+            assert before["hasGrip"] is True
+            assert "radial-gradient" in before["gripImage"]
+            assert before["hasChevronSvg"] is False
+            assert before["cursor"] == "col-resize"
+            assert before["collapsed"] is False
+            assert before["agendaW"] > 200
+            assert "day-agenda-toggle" in str(before["hit"]) or "grip" in str(before["hit"]).lower()
+
+            page.mouse.move(before["cx"], before["cy"])
+            page.mouse.wheel(0, 400)
+            page.wait_for_timeout(80)
+            after_wheel = _visible_agenda_date(page)
+            assert after_wheel["streamTop"] == before["streamTop"], after_wheel
+            assert after_wheel["pageTop"] == before["pageTop"]
+            assert after_wheel["date"] == before["date"]
+
+            page.mouse.move(before["right"], before["cy"])
+            page.mouse.wheel(0, 400)
+            page.wait_for_timeout(80)
+            after_right = _visible_agenda_date(page)
+            assert after_right["streamTop"] == before["streamTop"], after_right
+            assert after_right["date"] == before["date"]
+
+            page.mouse.move(before["left"], before["cy"])
+            page.mouse.down()
+            page.wait_for_timeout(40)
+            during_down = _visible_agenda_date(page)
+            assert during_down["streamTop"] == before["streamTop"]
+            assert during_down["date"] == before["date"]
+            page.mouse.move(before["left"] + 90, before["cy"] + 24, steps=12)
+            page.wait_for_timeout(40)
+            during_drag = _visible_agenda_date(page)
+            assert during_drag["streamTop"] == before["streamTop"], during_drag
+            assert during_drag["date"] == before["date"]
+            assert during_drag["pageTop"] == before["pageTop"]
+            page.mouse.up()
+            page.wait_for_timeout(120)
+            after_drag = _visible_agenda_date(page)
+            assert after_drag["streamTop"] == before["streamTop"]
+            assert after_drag["date"] == before["date"]
+            assert after_drag["collapsed"] is False
+            assert after_drag["agendaW"] > before["agendaW"] + 20
+
+            page.evaluate(
+                "document.getElementById('day-agenda-toggle').focus({ preventScroll: true })"
+            )
+            page.keyboard.press("ArrowLeft")
+            narrower = page.evaluate(
+                "document.getElementById('day-agenda').getBoundingClientRect().width"
+            )
+            assert narrower < after_drag["agendaW"] - 8
+            assert page.evaluate("document.getElementById('calendar-stream').scrollTop") == before["streamTop"]
+
+            page.keyboard.press("Home")
+            page.wait_for_function(
+                "() => document.getElementById('day-agenda').getBoundingClientRect().width < 2"
+            )
+            assert page.evaluate(
+                "document.querySelector('.infinite-calendar').classList.contains('is-agenda-collapsed')"
+            )
+            assert page.evaluate("document.getElementById('calendar-stream').scrollTop") == before["streamTop"]
+
+            page.keyboard.press("End")
+            page.wait_for_function(
+                "() => document.getElementById('day-agenda').getBoundingClientRect().width > 270"
+            )
+            assert page.evaluate(
+                "document.getElementById('day-agenda').getBoundingClientRect().width"
+            ) > after_drag["agendaW"] - 1
+        finally:
+            browser.close()
+
+        phone_browser, phone = _launch(
+            p,
+            viewport={"width": 412, "height": 915},
+            has_touch=True,
+            is_mobile=True,
+            device_scale_factor=2,
+        )
+        try:
+            phone.goto(live_server + "/", wait_until="domcontentloaded")
+            phone.wait_for_selector(".infinite-calendar:not(.is-booting)", timeout=20000)
+            info = phone.evaluate("""() => {
+                const stream = document.querySelector('.calendar-stream').getBoundingClientRect();
+                const agenda = document.querySelector('.day-agenda').getBoundingClientRect();
+                return {
+                    toggle: getComputedStyle(document.getElementById('day-agenda-toggle')).display,
+                    handle: getComputedStyle(document.getElementById('agenda-resize')).display,
+                    sideBySide: agenda.right <= stream.left + 2 && agenda.width > 40,
+                    agendaBelow: agenda.top >= stream.bottom - 40 && agenda.height > 40,
+                };
+            }""")
+            assert info["toggle"] == "none"
+            assert info["handle"] == "flex"
+            assert info["agendaBelow"] is True
+            assert info["sideBySide"] is False
+        finally:
+            phone_browser.close()
