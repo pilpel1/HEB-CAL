@@ -156,8 +156,11 @@ def test_desktop_agenda_collapse_is_stored_and_stays_collapsed_on_select(client)
     assert ".day-agenda-toggle" in side
     assert "is-agenda-collapsed" in side
     assert "--agenda-panel: 0px" in side
-    assert "rotate(-90deg)" in side
-    assert "rotate(90deg)" in side
+    assert "day-agenda-toggle-grip" in side
+    assert "radial-gradient" in side
+    assert "overscroll-behavior: contain" in side
+    assert "rotate(-90deg)" not in side
+    assert "rotate(90deg)" not in side
     assert "height: 60px" in side
     assert "width: 18px" in side
     assert "top: 50%" in side
@@ -186,7 +189,11 @@ def test_desktop_agenda_collapse_is_stored_and_stays_collapsed_on_select(client)
 
     assert 'id="day-agenda-toggle"' in html
     assert 'aria-controls="day-agenda"' in html
-    assert 'aria-label="הסתר אירועי היום"' in html
+    assert 'aria-label="גרור לשינוי רוחב אירועי היום"' in html
+    assert "day-agenda-toggle-grip" in html
+    toggle_html = html.split('id="day-agenda-toggle"', 1)[1].split("</button>", 1)[0]
+    assert "<svg" not in toggle_html
+    assert "Home/End" in toggle_html
     assert "heb-cal-agenda-collapsed" in html
     assert "day-agenda-heb" in html
     assert "day-agenda-greg" in html
@@ -194,9 +201,18 @@ def test_desktop_agenda_collapse_is_stored_and_stays_collapsed_on_select(client)
     assert "function setAgendaCollapsed" in agenda
     assert "function applyAgendaCollapsed" in agenda
     assert "heb-cal-agenda-collapsed" in agenda
+    bind = agenda.split("function bindAgendaToggle", 1)[1].split("function applyAgendaSplit", 1)[0]
+    assert "addEventListener('wheel'" in bind
+    assert "passive: false" in bind
+    assert "preventScroll: true" in bind
+    assert "event.preventDefault()" in bind
+    assert "event.key === 'Home'" in bind
+    assert "event.key === 'End'" in bind
     assert "heb-cal-agenda-panel-share" in agenda
     assert "function setDesktopAgendaWidth" in agenda
     assert "col-resize" in side
+    assert "button.day-agenda-toggle" in side
+    assert "cursor: col-resize !important" in side
     assert "is-agenda-resizing" in side
     assert "animateAgendaPanel" in agenda
     select = agenda.split("function selectAgendaDay", 1)[1].split("function initDayAgenda", 1)[0]

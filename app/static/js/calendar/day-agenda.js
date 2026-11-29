@@ -1,6 +1,7 @@
 // פאנל יום: בטלפון מתחת ללוח, מ-992px עמודה בצד שמאל (סוף ה-RTL).
 // בין 481 ל-991 אין פאנל.
-// בדסקטופ חץ על התפר מכניס ומוציא את העמודה. המצב נשמר במכשיר.
+// בדסקטופ ידית גרירה על התפר משנה את רוחב העמודה. לחיצה סוגרת/פותחת.
+// Home/End וחיצים הם מקלדת בלבד כשהידית בפוקוס. המצב נשמר במכשיר.
 // בחירת יום לא פותחת פאנל שכווץ.
 
 let agendaAnimToken = 0;
@@ -441,7 +442,10 @@ function syncAgendaCollapsedChrome(on) {
     const agenda = document.getElementById('day-agenda');
     if (toggle) {
         toggle.setAttribute('aria-expanded', on ? 'false' : 'true');
-        toggle.setAttribute('aria-label', on ? 'הצג אירועי היום' : 'הסתר אירועי היום');
+        toggle.setAttribute(
+            'aria-label',
+            on ? 'גרור או לחץ להצגת אירועי היום' : 'גרור לשינוי רוחב אירועי היום'
+        );
     }
     if (!agenda) {
         return;
@@ -509,6 +513,14 @@ function bindAgendaToggle() {
     toggle.dataset.bound = '1';
     let drag = null;
 
+    // הידית יושבת על התפר ומכסה ~9px מהלוח. בלי preventDefault כרום מגלגל
+    // את #calendar-stream מתחת לסמן (גלגלת/פד), גם כש-elementFromPoint הוא הידית.
+    const eatScroll = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+    };
+    toggle.addEventListener('wheel', eatScroll, { passive: false, capture: true });
+
     toggle.addEventListener('click', (event) => {
         if (!isDesktopAgenda()) {
             return;
@@ -535,6 +547,10 @@ function bindAgendaToggle() {
         if (!cal) {
             return;
         }
+        // בלי זה גרירת בחירת טקסט מעל הלוח מגלגלת אותו (autoscroll).
+        event.preventDefault();
+        event.stopPropagation();
+        toggle.focus({ preventScroll: true });
         toggle.setPointerCapture(event.pointerId);
         drag = {
             id: event.pointerId,
@@ -548,6 +564,7 @@ function bindAgendaToggle() {
         if (!drag || event.pointerId !== drag.id || !isDesktopAgenda()) {
             return;
         }
+        event.preventDefault();
         if (!drag.moved && Math.abs(event.clientX - drag.x) < 6) {
             return;
         }
@@ -579,6 +596,7 @@ function bindAgendaToggle() {
     };
     toggle.addEventListener('pointerup', finishDrag);
     toggle.addEventListener('pointercancel', finishDrag);
+    toggle.addEventListener('lostpointercapture', finishDrag);
 
     toggle.addEventListener('keydown', (event) => {
         if (!isDesktopAgenda()) {

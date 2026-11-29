@@ -1491,8 +1491,8 @@
         opacity: 0;
     }
 
-    /* ידית דקה באמצע גובה הלוח, ממורכזת על התפר (18px → -9px) גם כשהפאנל סגור.
-       פתוח: חץ שמאלה (לסגור). סגור: אותה ידית, חץ ימינה. */
+    /* ידית גרירה דקה באמצע גובה הלוח, ממורכזת על התפר (18px → -9px) גם כשהפאנל סגור.
+       שש נקודות (לא חץ) — גרירה לרוחב; לחיצה עדיין סוגרת/פותחת. */
     .day-agenda-toggle {
         display: inline-flex;
         align-items: center;
@@ -1512,9 +1512,17 @@
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
         cursor: col-resize;
         touch-action: none;
+        -webkit-user-select: none;
         user-select: none;
+        overflow: hidden;
+        overscroll-behavior: contain;
         transform: translateY(-50%);
         transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    /* Bootstrap reboot: [type=button] { cursor: pointer } באותה ספציפיות */
+    button.day-agenda-toggle {
+        cursor: col-resize !important;
     }
 
     .infinite-calendar.is-agenda-resizing .day-agenda,
@@ -1523,22 +1531,20 @@
         transition: none;
     }
 
-    .day-agenda-toggle svg {
-        display: block;
-        width: 16px;
-        height: 16px;
-        transform: rotate(-90deg);
-        transition: transform 180ms ease;
+    .day-agenda-toggle-grip {
+        width: 8px;
+        height: 14px;
+        pointer-events: none;
+        background-image: radial-gradient(circle, currentColor 1.1px, transparent 1.2px);
+        background-size: 4px 4.6px;
+        background-position: 0 0;
+        background-repeat: repeat;
     }
 
     .infinite-calendar.is-agenda-collapsed .day-agenda-toggle {
         background: #eef3fb;
         color: #1d4ed8;
         border-color: #c5d4e8;
-    }
-
-    .infinite-calendar.is-agenda-collapsed .day-agenda-toggle svg {
-        transform: rotate(90deg);
     }
 
     .day-agenda-toggle:focus-visible {
@@ -1762,8 +1768,7 @@
     .day-agenda,
     .day-agenda-head,
     .day-agenda-list,
-    .day-agenda-toggle,
-    .day-agenda-toggle svg {
+    .day-agenda-toggle {
         transition: none;
     }
 }
