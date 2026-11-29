@@ -193,7 +193,8 @@ def test_desktop_agenda_collapse_is_stored_and_stays_collapsed_on_select(client)
     assert "day-agenda-toggle-grip" in html
     toggle_html = html.split('id="day-agenda-toggle"', 1)[1].split("</button>", 1)[0]
     assert "<svg" not in toggle_html
-    assert "Home/End" in toggle_html
+    assert " title=" not in toggle_html and 'title="' not in toggle_html
+    assert "Home/End" not in toggle_html
     assert "heb-cal-agenda-collapsed" in html
     assert "day-agenda-heb" in html
     assert "day-agenda-greg" in html
@@ -208,12 +209,31 @@ def test_desktop_agenda_collapse_is_stored_and_stays_collapsed_on_select(client)
     assert "event.preventDefault()" in bind
     assert "event.key === 'Home'" in bind
     assert "event.key === 'End'" in bind
+    assert "lostpointercapture" not in bind
+    assert "desktopPxFromClientX" in bind
+    assert "is-agenda-resizing" in bind
+    phone_bind = agenda.split("function bindAgendaResize", 1)[1].split(
+        "function syncCalendarFrame", 1
+    )[0]
+    assert "shareFromClientY" in phone_bind
+    assert "desktopPxFromClientX" not in phone_bind
+    assert "isDesktopAgendaResizing" not in phone_bind
     assert "heb-cal-agenda-panel-share" in agenda
     assert "function setDesktopAgendaWidth" in agenda
+    assert "function desktopPxFromClientX" in agenda
+    assert "function isDesktopAgendaResizing" in agenda
+    assert "isDesktopAgendaResizing()" in agenda.split("function syncCalendarFrame", 1)[1]
+    infinite = (REPO / "app/static/js/calendar/infinite-calendar.js").read_text(encoding="utf-8")
+    resize = infinite.split("function onCalendarResize", 1)[1].split("function bestWeightedKey", 1)[0]
+    assert "isDesktopAgendaResizing()" in resize
     assert "col-resize" in side
     assert "button.day-agenda-toggle" in side
     assert "cursor: col-resize !important" in side
     assert "is-agenda-resizing" in side
+    resizing_stream = side.split(
+        ".infinite-calendar.is-agenda-resizing #calendar-stream", 1
+    )[1].split("}", 1)[0]
+    assert "overflow: hidden" in resizing_stream
     assert "animateAgendaPanel" in agenda
     select = agenda.split("function selectAgendaDay", 1)[1].split("function initDayAgenda", 1)[0]
     assert "setAgendaCollapsed" not in select

@@ -920,6 +920,7 @@ def test_desktop_handle_is_grip_and_does_not_scroll_calendar(live_server, client
             assert before["collapsed"] is False
             assert before["agendaW"] > 200
             assert "day-agenda-toggle" in str(before["hit"]) or "grip" in str(before["hit"]).lower()
+            assert page.get_attribute("#day-agenda-toggle", "title") in (None, "")
 
             page.mouse.move(before["cx"], before["cy"])
             page.mouse.wheel(0, 400)
@@ -942,19 +943,28 @@ def test_desktop_handle_is_grip_and_does_not_scroll_calendar(live_server, client
             during_down = _visible_agenda_date(page)
             assert during_down["streamTop"] == before["streamTop"]
             assert during_down["date"] == before["date"]
-            page.mouse.move(before["left"] + 90, before["cy"] + 24, steps=12)
+            page.mouse.move(before["left"] + 70, before["cy"] + 18, steps=10)
             page.wait_for_timeout(40)
             during_drag = _visible_agenda_date(page)
             assert during_drag["streamTop"] == before["streamTop"], during_drag
             assert during_drag["date"] == before["date"]
             assert during_drag["pageTop"] == before["pageTop"]
+            # 1.0.39: ResizeObserver מחזיר את הרוחב בזמן הגרירה; אחרי העכבר-למעלה זה היה
+            # יכול לעבור. כאן הרוחב חייב לעקוב אחרי הסמן כשהכפתור עוד לחוץ.
+            assert during_drag["agendaW"] > before["agendaW"] + 20, during_drag
+            page.mouse.move(before["left"] + 120, before["cy"] + 28, steps=8)
+            page.wait_for_timeout(40)
+            further_drag = _visible_agenda_date(page)
+            assert further_drag["streamTop"] == before["streamTop"], further_drag
+            assert further_drag["date"] == before["date"]
+            assert further_drag["agendaW"] > during_drag["agendaW"] + 10, further_drag
             page.mouse.up()
             page.wait_for_timeout(120)
             after_drag = _visible_agenda_date(page)
             assert after_drag["streamTop"] == before["streamTop"]
             assert after_drag["date"] == before["date"]
             assert after_drag["collapsed"] is False
-            assert after_drag["agendaW"] > before["agendaW"] + 20
+            assert abs(after_drag["agendaW"] - further_drag["agendaW"]) <= 3, after_drag
 
             page.evaluate(
                 "document.getElementById('day-agenda-toggle').focus({ preventScroll: true })"
@@ -998,16 +1008,34 @@ def test_desktop_handle_is_grip_and_does_not_scroll_calendar(live_server, client
             info = phone.evaluate("""() => {
                 const stream = document.querySelector('.calendar-stream').getBoundingClientRect();
                 const agenda = document.querySelector('.day-agenda').getBoundingClientRect();
+                const handle = document.getElementById('agenda-resize').getBoundingClientRect();
                 return {
                     toggle: getComputedStyle(document.getElementById('day-agenda-toggle')).display,
                     handle: getComputedStyle(document.getElementById('agenda-resize')).display,
                     sideBySide: agenda.right <= stream.left + 2 && agenda.width > 40,
                     agendaBelow: agenda.top >= stream.bottom - 40 && agenda.height > 40,
+                    hx: handle.left + handle.width / 2,
+                    hy: handle.top + handle.height / 2,
+                    agendaH: agenda.height,
                 };
             }""")
             assert info["toggle"] == "none"
             assert info["handle"] == "flex"
             assert info["agendaBelow"] is True
             assert info["sideBySide"] is False
+            phone.mouse.move(info["hx"], info["hy"])
+            phone.mouse.down()
+            phone.mouse.move(info["hx"], info["hy"] - 70, steps=10)
+            phone.wait_for_timeout(40)
+            mid_h = phone.evaluate(
+                "document.getElementById('day-agenda').getBoundingClientRect().height"
+            )
+            assert mid_h > info["agendaH"] + 20, (mid_h, info["agendaH"])
+            phone.mouse.up()
+            phone.wait_for_timeout(80)
+            after_h = phone.evaluate(
+                "document.getElementById('day-agenda').getBoundingClientRect().height"
+            )
+            assert after_h > info["agendaH"] + 20
         finally:
             phone_browser.close()

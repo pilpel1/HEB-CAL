@@ -259,6 +259,21 @@ function desktopPanelInner(cal) {
     return Math.max(0, cal.clientWidth - pad);
 }
 
+/** רוחב העמודה לפי הסמן: התפר עוקב אחרי clientX, כמו גובה הטלפון אחרי clientY. */
+function desktopPxFromClientX(clientX) {
+    const cal = document.querySelector('.calendar-container.infinite-calendar');
+    if (!cal) {
+        return 0;
+    }
+    const padLeft = parseFloat(getComputedStyle(cal).paddingLeft) || 0;
+    return clientX - (cal.getBoundingClientRect().left + padLeft);
+}
+
+function isDesktopAgendaResizing() {
+    const cal = document.querySelector('.calendar-container.infinite-calendar');
+    return Boolean(cal && cal.classList.contains('is-agenda-resizing'));
+}
+
 function desktopPanelMaxPx(inner) {
     return Math.round(Math.max(280, inner * 0.55));
 }
@@ -533,6 +548,34 @@ function bindAgendaToggle() {
         setAgendaCollapsed(!readAgendaCollapsed());
     });
 
+    const pinStreamScroll = () => {
+        if (!drag || !drag.stream || drag.pinned == null) {
+            return;
+        }
+        if (drag.stream.scrollTop !== drag.pinned) {
+            drag.stream.scrollTop = drag.pinned;
+        }
+    };
+    const eatStreamScroll = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        pinStreamScroll();
+    };
+    const lockStream = (stream) => {
+        if (!stream) {
+            return;
+        }
+        stream.addEventListener('scroll', pinStreamScroll, { capture: true });
+        stream.addEventListener('wheel', eatStreamScroll, { passive: false, capture: true });
+    };
+    const unlockStream = (stream) => {
+        if (!stream) {
+            return;
+        }
+        stream.removeEventListener('scroll', pinStreamScroll, { capture: true });
+        stream.removeEventListener('wheel', eatStreamScroll, { capture: true });
+    };
+
     toggle.addEventListener('pointerdown', (event) => {
         if (!isDesktopAgenda()) {
             return;
@@ -552,12 +595,20 @@ function bindAgendaToggle() {
         event.stopPropagation();
         toggle.focus({ preventScroll: true });
         toggle.setPointerCapture(event.pointerId);
+        const stream = (typeof infiniteCalendar !== 'undefined' && infiniteCalendar.stream)
+            ? infiniteCalendar.stream
+            : document.getElementById('calendar-stream');
+        cal.classList.add('is-agenda-resizing');
         drag = {
             id: event.pointerId,
             x: event.clientX,
-            startPx: readAgendaPanelPx(cal),
+            y: event.clientY,
             moved: false,
+            stream,
+            pinned: stream ? stream.scrollTop : null,
         };
+        lockStream(stream);
+        pinStreamScroll();
     });
 
     toggle.addEventListener('pointermove', (event) => {
@@ -565,12 +616,18 @@ function bindAgendaToggle() {
             return;
         }
         event.preventDefault();
-        if (!drag.moved && Math.abs(event.clientX - drag.x) < 6) {
+        event.stopPropagation();
+        pinStreamScroll();
+        // כמו בטלפון: אחרי סף קטן התפר עוקב אחרי הסמן (כאן רוחב / clientX).
+        if (!drag.moved
+            && Math.abs(event.clientX - drag.x) < 6
+            && Math.abs(event.clientY - drag.y) < 6) {
             return;
         }
         drag.moved = true;
         agendaAnimToken += 1;
-        applyDesktopAgendaWidth(drag.startPx + (event.clientX - drag.x), { live: true });
+        applyDesktopAgendaWidth(desktopPxFromClientX(event.clientX), { live: true });
+        pinStreamScroll();
     });
 
     const finishDrag = (event) => {
@@ -579,6 +636,10 @@ function bindAgendaToggle() {
         }
         const info = drag;
         drag = null;
+        unlockStream(info.stream);
+        if (info.stream && info.pinned != null) {
+            info.stream.scrollTop = info.pinned;
+        }
         const cal = document.querySelector('.calendar-container.infinite-calendar');
         if (cal) {
             cal.classList.remove('is-agenda-resizing');
@@ -590,13 +651,10 @@ function bindAgendaToggle() {
         if (!cal || !isDesktopAgenda()) {
             return;
         }
-        const inner = desktopPanelInner(cal);
-        const next = snapDesktopPanelPx(info.startPx + (event.clientX - info.x), inner);
-        setDesktopAgendaWidth(next);
+        setDesktopAgendaWidth(desktopPxFromClientX(event.clientX));
     };
     toggle.addEventListener('pointerup', finishDrag);
     toggle.addEventListener('pointercancel', finishDrag);
-    toggle.addEventListener('lostpointercapture', finishDrag);
 
     toggle.addEventListener('keydown', (event) => {
         if (!isDesktopAgenda()) {
@@ -786,16 +844,20 @@ function syncCalendarFrame() {
             cal.style.removeProperty('grid-template-rows');
         }
         if (isDesktopAgenda()) {
-            if (readAgendaCollapsed()) {
-                applyDesktopAgendaWidth(0);
-            } else {
-                const stored = readDesktopPanelShare();
-                if (stored == null) {
-                    cal.style.removeProperty('--agenda-panel');
-                    cal.classList.remove('is-agenda-collapsed');
-                    syncAgendaCollapsedChrome(false);
+            // ResizeObserver על הלוח רץ כשהעמודה משתנה. בלי זה הוא מוחק
+            // את --agenda-panel החי ומחזיר את הרוחב השמור / ברירת המחדל.
+            if (!isDesktopAgendaResizing()) {
+                if (readAgendaCollapsed()) {
+                    applyDesktopAgendaWidth(0);
                 } else {
-                    applyDesktopAgendaWidth(desktopPanelInner(cal) * stored);
+                    const stored = readDesktopPanelShare();
+                    if (stored == null) {
+                        cal.style.removeProperty('--agenda-panel');
+                        cal.classList.remove('is-agenda-collapsed');
+                        syncAgendaCollapsedChrome(false);
+                    } else {
+                        applyDesktopAgendaWidth(desktopPanelInner(cal) * stored);
+                    }
                 }
             }
         } else {
