@@ -53,31 +53,6 @@ td span[style*="background-color"] {
     border-radius: 0.25rem;
 }
 
-/* הוספה לסטיילים הקיימים */
-.edit-form-row {
-    background-color: #f8fafc;
-}
-
-.edit-form-row td {
-    padding: 0 !important;
-}
-
-.edit-event-form {
-    background-color: #f8fafc;
-    border-top: 2px solid var(--border-color);
-    box-shadow: inset 0 3px 6px -3px rgba(0,0,0,0.1);
-    padding: 1rem;
-    transition: all 0.3s ease;
-}
-
-.edit-event-form .form-control {
-    background-color: white;
-}
-
-.edit-event-form .btn {
-    margin-left: 0.5rem;
-}
-
 /* טבלת אירועים - רוחב עמודות */
 .events-list-table th:nth-child(1), /* כותרת */
 .events-list-table td:nth-child(1) {
@@ -198,40 +173,6 @@ td span[style*="background-color"] {
 
 .event-row-upcoming {
     background-color: #fff;
-}
-
-.events-time-separator td {
-    padding: 0 !important;
-    border-left: none;
-    border-right: none;
-    background: transparent;
-}
-
-.events-time-separator-label {
-    margin: 0.35rem 0;
-    padding: 0.45rem 0.75rem;
-    text-align: center;
-    font-weight: 700;
-    font-size: 0.85rem;
-    letter-spacing: 0.02em;
-    color: #0b5ed7;
-    background: linear-gradient(90deg, transparent, #e7f1ff 20%, #e7f1ff 80%, transparent);
-    border-top: 2px solid #0d6efd;
-    border-bottom: 2px solid #0d6efd;
-}
-
-.events-time-separator-past .events-time-separator-label {
-    color: #6c757d;
-    background: linear-gradient(90deg, transparent, #e9ecef 20%, #e9ecef 80%, transparent);
-    border-top-color: #adb5bd;
-    border-bottom-color: #adb5bd;
-}
-
-.events-time-separator-today .events-time-separator-label {
-    color: #9a6700;
-    background: linear-gradient(90deg, transparent, #fff3cd 20%, #fff3cd 80%, transparent);
-    border-top-color: #ffc107;
-    border-bottom-color: #ffc107;
 }
 
 .events-section-cell {
@@ -383,10 +324,6 @@ body.is-events-section-reordering .events-section-drag-handle {
     border-top-color: #495057;
 }
 
-.events-tools-menu {
-    min-width: 220px;
-}
-
 .events-toolbar-search {
     min-width: min(280px, 100%);
     max-width: 360px;
@@ -397,17 +334,6 @@ body.is-events-section-reordering .events-section-drag-handle {
     display: flex;
     align-items: center;
     gap: 0.25rem;
-}
-
-.events-page-btn.active {
-    background-color: #0d6efd;
-    border-color: #0d6efd;
-    color: #fff;
-}
-
-.events-page-ellipsis {
-    color: #6c757d;
-    user-select: none;
 }
 
 .events-pagination .btn:disabled {
@@ -421,8 +347,7 @@ body.is-events-section-reordering .events-section-drag-handle {
     }
 
     .events-list-toolbar .btn,
-    .events-pagination .btn,
-    .theme-toggle-btn {
+    .events-pagination .btn {
         min-height: 40px;
         min-width: 40px;
     }
@@ -494,24 +419,6 @@ body.is-events-section-reordering .events-section-drag-handle {
         line-height: 1.3;
     }
 
-    .events-time-separator-label {
-        margin: 0.05rem 0;
-        padding: 0.12rem 0.5rem;
-        font-size: 0.72rem;
-        border-top-width: 1px;
-        border-bottom-width: 1px;
-    }
-
-    .events-time-separator {
-        display: block;
-    }
-
-    .events-time-separator td {
-        display: block;
-        width: 100% !important;
-        grid-column: 1 / -1;
-    }
-
     .event-title-cell {
         flex-wrap: nowrap;
         justify-content: flex-start;
@@ -543,10 +450,6 @@ body.is-events-section-reordering .events-section-drag-handle {
     .events-list-table .btn-group .btn svg {
         width: 14px;
         height: 14px;
-    }
-
-    .events-tools-menu {
-        max-width: calc(100vw - 1.5rem);
     }
 
     .events-list-table > tbody > .events-section-row {

@@ -26,7 +26,9 @@ function initMcpSettings() {
             loadMcpKeys();
         });
     });
-    loadMcpKeys();
+    if (mcpSectionIsOpen()) {
+        loadMcpKeys();
+    }
 }
 
 function mcpSectionIsOpen() {

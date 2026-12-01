@@ -104,3 +104,8 @@ def test_export_import_json_round_trip(client):
     restored = client.get(f"/api/events/{restored_id}").get_json()
     assert restored["gregorian_date"] == SAMPLE_EVENT["gregorian_date"]
     assert restored["hebrew_date"] == "י״ד אדר תשפ״ה"
+
+
+def test_legacy_events_test_route_is_gone(client):
+    response = client.get("/api/events/test")
+    assert response.status_code == 404

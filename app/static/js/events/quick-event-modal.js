@@ -646,10 +646,6 @@ function syncQuickTimeHint(inputId) {
     }
 }
 
-function syncQuickEndTimeHint() {
-    syncQuickTimeHint('quick_end_time');
-}
-
 function setQuickTimeInput(inputId, timeValue) {
     const input = document.getElementById(inputId);
     if (!input) {

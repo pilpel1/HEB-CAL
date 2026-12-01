@@ -14,16 +14,6 @@
     margin: 0;
 }
 
-/* כותרת לוח השנה - מסדר את הכפתורים והחודש הנוכחי */
-.calendar-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.5rem;
-    gap: 1rem;
-    flex-wrap: wrap;
-}
-
 .calendar-nav {
     display: flex;
     flex-wrap: wrap;
@@ -556,45 +546,6 @@
     color: var(--bs-btn-color);
     background-color: rgba(37, 99, 235, 0.14);
     border-color: var(--bs-btn-border-color);
-}
-
-/* כפתור חזרה להיום - עיצוב יחודי בירוק */
-.today-btn {
-    background-color: #4CAF50;
-    color: white;
-    border: none;
-    padding: 8px 16px;
-    margin: 0 10px;
-    cursor: pointer;
-    border-radius: 4px;
-}
-
-.today-btn:hover {
-    background-color: #45a049;
-}
-
-/* מיכל כפתורי ניווט - מסדר את כפתורי הניווט */
-.calendar-nav-buttons {
-    display: flex;
-    gap: 0.5rem;  /* רווח קבוע בין הכפתורים */
-    margin-right: auto;  /* דחיפת הכפתורים צד שמאל */
-}
-
-/* צבעי רקע לאירועים לפי קטגוריה */
-.event-cyan {
-    background-color: rgba(0, 255, 255, 0.4);
-}
-
-.event-yellow {
-    background-color: rgba(255, 255, 0, 0.4);
-}
-
-.event-orange {
-    background-color: rgba(255, 165, 0, 0.4);
-}
-
-.event-green {
-    background-color: rgba(0, 128, 0, 0.4);
 }
 
 .current-day {

@@ -1,6 +1,7 @@
 """Pytest fixtures — Flask client + temp SQLite (never data/calendar.db)."""
 from __future__ import annotations
 
+import inspect
 import os
 import tempfile
 from pathlib import Path
@@ -18,6 +19,58 @@ from app import app as flask_app  # noqa: E402
 
 
 import pytest
+
+_CHROMIUM_AVAILABLE = None
+
+
+def _chromium_available() -> bool:
+    """Playwright package can be installed without the Chromium binary."""
+    global _CHROMIUM_AVAILABLE
+    if _CHROMIUM_AVAILABLE is not None:
+        return _CHROMIUM_AVAILABLE
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        _CHROMIUM_AVAILABLE = False
+        return False
+    try:
+        with sync_playwright() as playwright:
+            path = getattr(playwright.chromium, "executable_path", None)
+            _CHROMIUM_AVAILABLE = bool(path) and Path(path).is_file()
+    except Exception:
+        _CHROMIUM_AVAILABLE = False
+    return _CHROMIUM_AVAILABLE
+
+
+def pytest_collection_modifyitems(config, items):
+    """Skip only tests that actually need Chromium, not mixed files' unit tests."""
+    if _chromium_available():
+        return
+    skip = pytest.mark.skip(
+        reason="Playwright Chromium not installed (python -m playwright install chromium)"
+    )
+    for item in items:
+        fixturenames = set(getattr(item, "fixturenames", ()))
+        if "live_server" in fixturenames:
+            item.add_marker(skip)
+            continue
+        try:
+            source = Path(str(item.fspath)).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        preamble = source.split("\ndef ", 1)[0]
+        if 'importorskip("playwright' in preamble or "from playwright.sync_api import" in preamble:
+            item.add_marker(skip)
+            continue
+        obj = getattr(item, "obj", None)
+        if obj is None:
+            continue
+        try:
+            func_src = inspect.getsource(obj)
+        except (OSError, TypeError):
+            continue
+        if "playwright" in func_src or "sync_playwright" in func_src:
+            item.add_marker(skip)
 
 
 @pytest.fixture(scope="session")

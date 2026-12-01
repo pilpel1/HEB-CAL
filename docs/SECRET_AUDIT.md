@@ -105,7 +105,7 @@ GitHub secret-scanning alerts החזירו 403 לטוקן של הסוכן. זה 
 - GraphQL: `refs(refPrefix: "refs/tags/")` ריק, `releases` ריק
 - `gh release list` ריק
 
-קובץ `VERSION` עם התוכן `1.0.0` קיים רק על הענף שלא ממוזג `cursor/version-update-6128` (מ-`81acbb7`, 2026-10-23). **אין** `VERSION` ב-`main`.
+קובץ `VERSION` חי ב-`main` (סנכרון עם CHANGELOG ובדיקות האריזה). תגיות Git עדיין לא בהכרח קיימות לכל גרסה.
 
 ## Hardening / חיזוק, לא דליפה
 

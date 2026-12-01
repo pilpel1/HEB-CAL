@@ -42,7 +42,7 @@ pip install -r requirements-dev.txt
 pytest -q
 ```
 
-`requirements-dev.txt` pulls in `requirements.txt` plus `pytest` and `playwright`. Pytest does not need a browser. The two scripts under `scripts/` do: after the pip install, run `python -m playwright install chromium` once (the browser binary is not a pip package).
+`requirements-dev.txt` pulls in `requirements.txt` plus `pytest` and `playwright`. Non-browser pytest does not need Chromium. Browser tests skip automatically if the Playwright Chromium binary is missing. The two scripts under `scripts/` still need it: after the pip install, run `python -m playwright install chromium` once (the browser binary is not a pip package).
 
 Manual checks:
 
@@ -66,7 +66,7 @@ Manual checks:
 | `app/api/mcp_keys.py` | Settings key CRUD. CSRF, behind the same Access boundary as the rest of `/api`. Never returns the secret again |
 | `app/static/js/events/mcp-settings.js` | Settings card «חיבור לעוזר AI (MCP)»: create, one-time copy dialog, revoke |
 | `app/api/reminders.py` | People CRUD (`/api/reminder-people` and `/api/users`) + `GET /api/reminders/due`. People also carry shift color, flags, and optional `google_email` |
-| `app/users/` | Live `users` table (schema v8), email cleanup, Cf-Access header helper (unused unless the header is present) |
+| `app/users/` | Live `users` table (since schema v8), email cleanup, Cf-Access header helper (unused unless the header is present) |
 | `app/static/js/events/settings-sections.js` | Settings accordion: each card toggles on its own, state in `localStorage` (`heb-cal-settings-sections`) |
 | `app/api/shifts.py` | Household shifts toggle + idempotent week grid save |
 | `app/reminders/` | Offset math, due query, Telegram worker. Recurring events fire per occurrence (`reminder_sends`); `occurrence_start` is the next start |
@@ -84,9 +84,8 @@ Manual checks:
 | `app/services/shifts.py` | Shift labels (בוקר/ערב/לילה, no hours), per-weekday rules, week save. One household toggle in `household_settings` |
 | `app/services/jewish_calendar.py` | Jewish calendar / holiday helpers |
 | `app/services/hebrew_format.py` | Hebrew date text normalization/formatting |
-| `app/services/calendar_service.py`, `event_service.py` | Not imported anywhere. Live paths are `app/api/` (calendar + Jewish events) and `app/database.py` (event CRUD) |
 | `app/static/js/script.js` | UI entry only: the `DOMContentLoaded` bootstrap. Comment at the top explains the global scope |
-| `app/static/js/theme.js` | Light/dark toggle. `localStorage` key `heb-cal-theme`. Loaded from `base.html` before `script.js`. The inline script in `<head>` sets `data-bs-theme` before CSS so the page does not flash. Button markup: `partials/theme_toggle.html` |
+| `app/static/js/theme.js` | Light/dark toggle. `localStorage` key `heb-cal-theme`. Loaded from `base.html` before `script.js`. The inline script in `<head>` sets `data-bs-theme` before CSS so the page does not flash. The switch lives on `/settings`, not a theme_toggle partial |
 | `app/static/js/core/dates.js` | `YYYY-MM-DD` helpers, week/month math, date-range checks |
 | `app/static/js/core/hebrew-format.js` | Hebrew day letters, month names, toolbar label, short dates in the modal title |
 | `app/static/js/core/api.js` | `fetch` GET helpers: month calendar, Jewish events, `/api/events` |
@@ -109,7 +108,7 @@ Manual checks:
 | `app/static/js/events/shifts.js` | Settings toggle, person color/allowed shifts, and the calendar «הזן משמרות» popup |
 | `app/static/js/events/context-menu.js` | Context menu: right-click, and long-press on touch |
 | `app/templates/events_list.html` (inline `<script>`) | Events-list page: search, advanced search, import/export, pagination. Not a separate file |
-| `app/templates/` | Jinja2: `base.html`, `index.html`, `events_list.html`, `settings.html`, partials (`quick_event_modal.html`, `shift_entry_modal.html`, `theme_toggle.html`) |
+| `app/templates/` | Jinja2: `base.html`, `index.html`, `events_list.html`, `settings.html`, partials (`quick_event_modal.html`, `shift_entry_modal.html`) |
 | `app/static/css/` | `style.css` imports `components/`: variables, calendar, events-table, forms, dark-theme |
 | `tests/` | Pytest (`pytest.ini` sets `testpaths = tests`). `conftest.py` points the app at a temp SQLite file, never `data/calendar.db`. Modules: `test_events_api.py` (CRUD, search, import/export), `test_calendar_month_api.py`, `test_hebrew_format.py`, `test_jewish_calendar.py`, `test_static_scripts.py` (404s and duplicate top-level `const`/`let`), `test_theme.py`, `test_pwa.py` (manifest, icons, `/sw.js`) |
 | `scripts/migrate_recurrence.py` | Idempotent additive migration for existing SQLite files (also applied by `init_db`) |
@@ -117,6 +116,9 @@ Manual checks:
 | `scripts/migrate_gcal.py` | Idempotent additive migration for `gcal_sources` and the Google identity columns on `events` (also applied by `init_db`). Does not delete rows |
 | `scripts/migrate_users.py` | Idempotent v8 people migration: backup `users_backup_v8`, rename `reminder_people` → `users`, add `google_email` (also applied by `init_db`) |
 | `scripts/migrate_end_time.py` | Idempotent additive `end_time` (HH:MM, nullable) on `events` and `event_exceptions` (schema v9, also applied by `init_db`) |
+| `scripts/migrate_reminder_defaults.py` | Idempotent `user_reminder_defaults` (schema v10, also applied by `init_db`) |
+| `scripts/migrate_shift_hours.py` | Idempotent `shift_hours` JSON on users (schema v10, also applied by `init_db`) |
+| `scripts/migrate_reminders_per_person.py` | Idempotent per-person reminder rows (`person_id` on `reminders`, schema v11, also applied by `init_db`) |
 | `scripts/verify_infinite_scroll.py`, `scripts/smoke_ui.py` | Playwright checks. Not collected by pytest. See Test |
 | `test_calendar.py` | Manual pyluach script at the repo root. Not part of pytest |
 | `init_db.py` | Optional DB init helper |
