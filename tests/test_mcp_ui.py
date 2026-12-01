@@ -134,6 +134,9 @@ def test_settings_mcp_card_is_present(client, ai_settings_ui):
     assert "mcp-remote@0.16.0" in script
     assert "paintMcpUsers" in script
     assert "data-mcp-mounted" in script or "mcpMounted" in script
+    init = script.split("function initMcpSettings", 1)[1].split("function mcpSectionIsOpen", 1)[0]
+    assert "if (mcpSectionIsOpen())" in init
+    assert init.rstrip().endswith("}")
 
 
 def test_mobile_user_select_lists_household_users(live_server, app, ai_settings_ui):

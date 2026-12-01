@@ -24,6 +24,13 @@ TZ = ZoneInfo("Asia/Jerusalem")
 REPO = Path(__file__).resolve().parent.parent
 
 
+def test_readme_documents_per_occurrence_reminders():
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    assert "אין עדיין חזרות" not in readme
+    assert "reminder_sends" in readme
+    assert "occurrence_start" in readme
+
+
 def _iso(day: date) -> str:
     return day.isoformat()
 

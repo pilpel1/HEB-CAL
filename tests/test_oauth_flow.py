@@ -62,6 +62,15 @@ def test_settings_oauth_card_and_no_gemini_deep_link(client, ai_settings_ui):
     assert "oauth-settings.js" in client.get("/").get_data(as_text=True)
 
 
+def test_oauth_settings_defer_overview_until_section_open(client):
+    script = client.get("/static/js/events/oauth-settings.js").get_data(as_text=True)
+    init = script.split("function initOauthSettings", 1)[1].split("function oauthAdminError", 1)[0]
+    assert "settings-oauth" in init
+    assert "is-open" in init
+    assert "loadOauthOverview()" in init
+    assert init.count("loadOauthOverview()") == 2
+
+
 def test_get_authorize_does_not_grant(app, client, access_env):
     add_user(app, "אביחי", EMAIL)
     client_id, _secret, _row = make_client(app)

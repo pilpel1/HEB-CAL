@@ -3,7 +3,6 @@ from datetime import date
 import logging
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.DEBUG)
 
 # מילון המרה מאנגלית לעברית עם סיווג החג
 HOLIDAY_TRANSLATIONS = {

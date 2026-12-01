@@ -37,7 +37,6 @@
 
 [data-bs-theme="dark"] .gregorian-date,
 [data-bs-theme="dark"] .hebrew-date,
-[data-bs-theme="dark"] .quick-time-separator,
 [data-bs-theme="dark"] .search-input-group #advancedSearchBtn {
     color: var(--bs-secondary-color);
 }
@@ -302,15 +301,6 @@
 }
 
 /* רשימת אירועים */
-[data-bs-theme="dark"] .edit-form-row,
-[data-bs-theme="dark"] .edit-event-form {
-    background-color: var(--bs-tertiary-bg);
-}
-
-[data-bs-theme="dark"] .edit-event-form .form-control {
-    background-color: var(--bs-body-bg);
-}
-
 [data-bs-theme="dark"] .event-row-past,
 [data-bs-theme="dark"] .event-row-today,
 [data-bs-theme="dark"] .event-row-upcoming {
@@ -338,21 +328,6 @@
 [data-bs-theme="dark"] .event-status-upcoming {
     color: var(--bs-primary-text-emphasis);
     background: var(--bs-primary-bg-subtle);
-}
-
-[data-bs-theme="dark"] .events-time-separator-label {
-    color: var(--bs-primary-text-emphasis);
-    background: linear-gradient(90deg, transparent, var(--bs-primary-bg-subtle) 20%, var(--bs-primary-bg-subtle) 80%, transparent);
-}
-
-[data-bs-theme="dark"] .events-time-separator-past .events-time-separator-label {
-    color: var(--bs-secondary-color);
-    background: linear-gradient(90deg, transparent, var(--bs-secondary-bg) 20%, var(--bs-secondary-bg) 80%, transparent);
-}
-
-[data-bs-theme="dark"] .events-time-separator-today .events-time-separator-label {
-    color: var(--bs-warning-text-emphasis);
-    background: linear-gradient(90deg, transparent, var(--bs-warning-bg-subtle) 20%, var(--bs-warning-bg-subtle) 80%, transparent);
 }
 
 [data-bs-theme="dark"] .event-meta-line {

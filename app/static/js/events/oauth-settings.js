@@ -18,7 +18,9 @@ function initOauthSettings() {
         }
         window.requestAnimationFrame(() => loadOauthOverview());
     });
-    loadOauthOverview();
+    if (document.getElementById('settings-oauth')?.classList.contains('is-open')) {
+        loadOauthOverview();
+    }
 }
 
 function oauthAdminError(message) {
