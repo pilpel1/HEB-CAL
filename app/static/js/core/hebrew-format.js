@@ -39,6 +39,48 @@ function formatShortGregorian(dateStr) {
     return `${Number(parts[2])}/${Number(parts[1])}`;
 }
 
+function formatRecurrenceLabel(event) {
+    if (!event || !event.recurrence_freq) {
+        return '';
+    }
+    const freq = event.recurrence_freq;
+    const interval = Math.max(1, parseInt(event.recurrence_interval, 10) || 1);
+    if (freq === 'weekly') {
+        if (interval === 1) {
+            return 'כל שבוע';
+        }
+        if (interval === 2) {
+            return 'כל שבועיים';
+        }
+        return `כל ${interval} שבועות`;
+    }
+    let body = '';
+    if (freq === 'monthly') {
+        if (interval === 1) {
+            body = 'כל חודש';
+        } else if (interval === 2) {
+            body = 'כל חודשיים';
+        } else {
+            body = `כל ${interval} חודשים`;
+        }
+    } else if (freq === 'yearly') {
+        if (interval === 1) {
+            body = 'כל שנה';
+        } else if (interval === 2) {
+            body = 'כל שנתיים';
+        } else {
+            body = `כל ${interval} שנים`;
+        }
+    } else {
+        return '';
+    }
+    const cal = event.recurrence_calendar === 'hebrew' ? 'עברי' : 'לועזי';
+    if (interval === 1) {
+        return `${body} · ${cal}`;
+    }
+    return `${body} (${cal})`;
+}
+
 function formatShortHebrew(hebrewDate) {
     if (!hebrewDate) {
         return '';

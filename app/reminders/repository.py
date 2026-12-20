@@ -1520,7 +1520,13 @@ def load_reminder_rows() -> list[dict]:
     """שורות גולמיות לחישוב due — אירוע + תזכורת, בלי סינון זמן."""
     db = get_db()
     cols = {row[1] for row in db.execute("PRAGMA table_info(reminders)")}
+    event_cols = {row[1] for row in db.execute("PRAGMA table_info(events)")}
     person_select = "r.person_id AS person_id," if "person_id" in cols else "NULL AS person_id,"
+    interval_select = (
+        "e.recurrence_interval AS recurrence_interval"
+        if "recurrence_interval" in event_cols
+        else "1 AS recurrence_interval"
+    )
     rows = db.execute(
         f"""
         SELECT
@@ -1539,7 +1545,8 @@ def load_reminder_rows() -> list[dict]:
             e.recurrence_freq AS recurrence_freq,
             e.recurrence_calendar AS recurrence_calendar,
             e.recurrence_until AS recurrence_until,
-            e.recurrence_count AS recurrence_count
+            e.recurrence_count AS recurrence_count,
+            {interval_select}
         FROM reminders r
         JOIN events e ON e.id = r.event_id
         ORDER BY r.id

@@ -670,7 +670,7 @@ def test_weekly_shows_on_today_and_bot_edits_the_series(app):
     )
     listed = _today_list(app)
     assert "חוג שבועי" in listed["text"]
-    assert "חוזר" in listed["text"]
+    assert "כל שבוע" in listed["text"]
     card = _press(app, listed, "חוג שבועי")
     assert "כל הסדרה" in card["text"]
     ask = _press(app, card, "מחיקה")

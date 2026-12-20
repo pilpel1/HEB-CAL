@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -182,6 +182,22 @@ def test_parse_recurrence_exdate_and_cancelled():
     assert all(row["gcal_uid"] == "weekly-1" for row in rows)
     assert all(row["time"] == "09:00" for row in rows)
     assert all(row["end_time"] == "10:00" for row in rows)
+
+
+def test_parse_rrule_interval_two_skips_off_cycle_weeks():
+    body = _ics(
+        "BEGIN:VEVENT\r\n"
+        "UID:biweekly-1\r\n"
+        "SUMMARY:כל שבועיים\r\n"
+        "DTSTART;TZID=Asia/Jerusalem:20260106T090000\r\n"
+        "DTEND;TZID=Asia/Jerusalem:20260106T100000\r\n"
+        "RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4\r\n"
+        "END:VEVENT\r\n"
+    )
+    rows = parse_ical(body, date(2026, 1, 1), date(2026, 3, 1))
+    days = [row["gregorian_date"] for row in rows]
+    assert days == ["2026-01-06", "2026-01-20", "2026-02-03", "2026-02-17"]
+    assert "2026-01-13" not in days
 
 
 def test_parse_moved_instance_keeps_original_recurrence_id():
@@ -407,6 +423,10 @@ def test_disabled_source_is_skipped_by_the_worker(client, app):
 
 
 def test_create_enabled_syncs_and_response_hides_the_url(client, monkeypatch):
+    monkeypatch.setattr(
+        "app.gcal.sync.sync_window",
+        lambda today=None: (TODAY - timedelta(days=180), TODAY + timedelta(days=400)),
+    )
     monkeypatch.setattr(
         "app.gcal.sync.fetch_ical",
         lambda url: _ics(

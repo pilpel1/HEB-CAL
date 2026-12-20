@@ -149,7 +149,12 @@ function repeatIconHtml(event) {
     if (!event || !event.recurrence_freq) {
         return '';
     }
-    return REPEAT_ICON_SVG;
+    const label = typeof formatRecurrenceLabel === 'function' ? formatRecurrenceLabel(event) : '';
+    if (!label) {
+        return REPEAT_ICON_SVG;
+    }
+    const safe = typeof escapeHtml === 'function' ? escapeHtml(label) : label;
+    return `<span class="event-repeat" title="${safe}">${REPEAT_ICON_SVG}</span>`;
 }
 
 function compareEventsByTime(a, b) {

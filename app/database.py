@@ -27,9 +27,10 @@ DEFAULT_DATABASE_PATH = Path("data/calendar.db")
 # גרסה 9: end_time (HH:MM, nullable) על events ועל event_exceptions.
 # גרסה 10: shift_hours JSON על users + user_reminder_defaults.
 # גרסה 11: תזכורות לפי אדם — person_id על reminders, פיצול recipient_ids משותפים.
+# גרסה 12: recurrence_interval (INTEGER NOT NULL DEFAULT 1) על events.
 # בסיס ישן נשאר על 0 עד המעבר הראשון. להעלאת גרסה כשמוסיפים מיגרציה חדשה —
 # גוף ה-DDL אידמפוטנטי, אז הרצה חוזרת על בסיס שכבר שודרג בטוחה.
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 # מילישניות. חייב להיות מוגדר לפני BEGIN IMMEDIATE, אחרת החיבור השני
 # נכשל מיד ב-database is locked במקום לחכות שהראשון יסיים.
 SCHEMA_BUSY_TIMEOUT_MS = 15000
@@ -255,6 +256,7 @@ _RECURRENCE_COLUMNS = (
     ("recurrence_calendar", "TEXT"),
     ("recurrence_until", "TEXT"),
     ("recurrence_count", "INTEGER"),
+    ("recurrence_interval", "INTEGER NOT NULL DEFAULT 1"),
 )
 
 
@@ -484,6 +486,7 @@ def _recurrence_for_write(event, gregorian_date, keep_existing=False):
         source.get("recurrence_until") if has_freq or not has_nested else source.get("until"),
         source.get("recurrence_count") if has_freq or not has_nested else source.get("count"),
         anchor,
+        source.get("recurrence_interval") if has_freq or not has_nested else source.get("interval"),
     )
 
 
@@ -510,16 +513,18 @@ def _import_recurrence_sql(event, gregorian_date, old):
     if not rule:
         return (
             ", recurrence_freq = NULL, recurrence_calendar = NULL, "
-            "recurrence_until = NULL, recurrence_count = NULL",
+            "recurrence_until = NULL, recurrence_count = NULL, recurrence_interval = 1",
             (),
         )
     return (
-        ", recurrence_freq = ?, recurrence_calendar = ?, recurrence_until = ?, recurrence_count = ?",
+        ", recurrence_freq = ?, recurrence_calendar = ?, recurrence_until = ?, "
+        "recurrence_count = ?, recurrence_interval = ?",
         (
             rule["recurrence_freq"],
             rule["recurrence_calendar"],
             rule["recurrence_until"],
             rule["recurrence_count"],
+            rule["recurrence_interval"],
         ),
     )
 
@@ -755,9 +760,9 @@ def import_data(payload, mode="replace"):
                     INSERT INTO events (
                         title, gregorian_date, hebrew_date, time, end_time, description, end_date, color,
                         recurrence_freq, recurrence_calendar, recurrence_until, recurrence_count,
-                        is_shift, shift_person_id, shift_label
+                        recurrence_interval, is_shift, shift_person_id, shift_label
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ''',
                     (
                         title,
@@ -772,6 +777,7 @@ def import_data(payload, mode="replace"):
                         rule["recurrence_calendar"] if rule else None,
                         rule["recurrence_until"] if rule else None,
                         rule["recurrence_count"] if rule else None,
+                        rule["recurrence_interval"] if rule else 1,
                         is_shift,
                         shift_person_id,
                         shift_label,
@@ -865,9 +871,9 @@ def create_event(
             INSERT INTO events (
                 title, gregorian_date, hebrew_date, time, end_time, description, end_date, color,
                 recurrence_freq, recurrence_calendar, recurrence_until, recurrence_count,
-                is_shift, shift_person_id, shift_label
+                recurrence_interval, is_shift, shift_person_id, shift_label
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''',
             (
                 title,
@@ -882,6 +888,7 @@ def create_event(
                 rule.get("recurrence_calendar"),
                 rule.get("recurrence_until"),
                 rule.get("recurrence_count"),
+                rule.get("recurrence_interval") or 1,
                 1 if is_shift else 0,
                 shift_person_id,
                 shift_label,
@@ -967,7 +974,8 @@ def update_event(
                 SET title = ?, gregorian_date = ?, hebrew_date = ?, time = ?,
                     end_time = ?, description = ?, end_date = ?, color = ?,
                     recurrence_freq = ?, recurrence_calendar = ?,
-                    recurrence_until = ?, recurrence_count = ?{shift_sql}
+                    recurrence_until = ?, recurrence_count = ?,
+                    recurrence_interval = ?{shift_sql}
                 WHERE id = ?
                 ''',
                 (
@@ -983,6 +991,7 @@ def update_event(
                     rule.get("recurrence_calendar"),
                     rule.get("recurrence_until"),
                     rule.get("recurrence_count"),
+                    rule.get("recurrence_interval") or 1,
                     *shift_params,
                     event_id,
                 ),

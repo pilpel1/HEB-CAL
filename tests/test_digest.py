@@ -311,7 +311,7 @@ def test_recurring_occurrence_appears_without_series_id(app):
 
         people = {person["id"]: person for person in list_people()}
         text = format_digest([THURSDAY], people)
-    assert "• יום הולדת | חוזר" in text
+    assert "• יום הולדת | כל שנה · לועזי" in text
     assert "מזהה:" not in text
     assert "כל היום" not in text
 
@@ -333,7 +333,7 @@ def test_weekly_occurrence_appears_in_digest(app):
         people = {person["id"]: person for person in list_people()}
         thursday = format_digest([THURSDAY], people)
         friday = format_digest([FRIDAY], people)
-    assert "• חוג שבועי | חוזר" in thursday
+    assert "• חוג שבועי | כל שבוע" in thursday
     assert "מזהה:" not in thursday
     assert "חוג שבועי" not in friday
     assert "כל היום" not in thursday

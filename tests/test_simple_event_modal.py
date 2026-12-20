@@ -66,8 +66,12 @@ def test_simple_mode_markup_hides_caption_and_end_toggle():
     assert 'id="quick_end_clear"' in advanced
     assert "quick_recurrence" in advanced
     assert 'value="weekly">כל שבוע<' in advanced
+    assert 'value="custom">אחר<' in advanced
+    assert 'id="quick_recurrence_custom"' in advanced
+    assert 'id="quick_recurrence_interval"' in advanced
+    assert 'id="quick_recurrence_unit"' in advanced
     assert "function recurrenceCalendarVisible" in MODAL_JS
-    assert "calendar.hidden = !recurrenceCalendarVisible(freq.value)" in MODAL_JS
+    assert "calendar.hidden = !recurrenceCalendarVisible(freq.value, unitValue)" in MODAL_JS
     assert "quick_description" in advanced
     assert "quick_reminder_enabled" in advanced
     assert "quickShiftBlock" in advanced
@@ -440,9 +444,51 @@ def test_weekly_hides_recurrence_calendar(live_server):
         browser.close()
 
 
+def test_custom_recurrence_controls_and_edit_hydrate(live_server, client):
+    pytest.importorskip("playwright.sync_api")
+    from playwright.sync_api import expect, sync_playwright
+
+    seeded = _seed_event(
+        client,
+        title="כל שלושה שבועות",
+        recurrence_freq="weekly",
+        recurrence_calendar="gregorian",
+        recurrence_interval=3,
+    )
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844}, locale="he-IL")
+        _open_calendar(page, live_server)
+        page.evaluate("async (day) => { await openQuickEventModal(day); }", ANCHOR)
+        page.click("#quick_advanced_toggle")
+        expect(page.locator("#quick_recurrence_custom")).to_be_hidden()
+        page.select_option("#quick_recurrence_freq", "custom")
+        expect(page.locator("#quick_recurrence_custom")).to_be_visible()
+        expect(page.locator("#quick_recurrence_interval")).to_have_value("2")
+        expect(page.locator("#quick_recurrence_custom_calendar")).to_be_hidden()
+        expect(page.locator("#quick_recurrence_calendar")).to_be_hidden()
+        page.select_option("#quick_recurrence_unit", "monthly")
+        expect(page.locator("#quick_recurrence_custom_calendar")).to_be_visible()
+        page.select_option("#quick_recurrence_unit", "yearly")
+        expect(page.locator("#quick_recurrence_custom_calendar")).to_be_visible()
+        page.select_option("#quick_recurrence_unit", "weekly")
+        expect(page.locator("#quick_recurrence_custom_calendar")).to_be_hidden()
+        page.click('#quickEventModal button:has-text("ביטול")')
+
+        page.evaluate("async (id) => { await openEditEventModal(id); }", seeded["id"])
+        expect(page.locator("#quick_advanced")).to_be_visible()
+        expect(page.locator("#quick_recurrence_freq")).to_have_value("custom")
+        expect(page.locator("#quick_recurrence_interval")).to_have_value("3")
+        expect(page.locator("#quick_recurrence_unit")).to_have_value("weekly")
+        expect(page.locator("#quick_recurrence_custom")).to_be_visible()
+        expect(page.locator("#quick_recurrence_custom_calendar")).to_be_hidden()
+        browser.close()
+
+
 def test_weekly_list_badge_copy():
     listing = (REPO / "app/templates/events_list.html").read_text(encoding="utf-8")
-    assert "event.recurrence_freq === 'weekly'" in listing
+    assert "formatRecurrenceLabel" in listing
     assert "'כל שבוע'" in listing
 
 

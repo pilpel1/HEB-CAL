@@ -43,11 +43,25 @@ const visibility = [
   ['weekly', false],
   ['monthly', true],
   ['yearly', true],
+  ['custom', false],
 ];
 for (const [freq, expected] of visibility) {
   const got = visible(freq);
   if (got !== expected) {
     throw new Error(JSON.stringify({ freq, got, expected }));
+  }
+}
+const customVisibility = [
+  ['custom', 'weekly', false],
+  ['custom', 'monthly', true],
+  ['custom', 'yearly', true],
+  ['weekly', 'monthly', false],
+  ['monthly', 'weekly', true],
+];
+for (const [freq, unit, expected] of customVisibility) {
+  const got = visible(freq, unit);
+  if (got !== expected) {
+    throw new Error(JSON.stringify({ freq, unit, got, expected }));
   }
 }
 """

@@ -100,6 +100,7 @@ def _assert_migrated(path: Path, *, legacy: bool) -> None:
             "recurrence_calendar",
             "recurrence_until",
             "recurrence_count",
+            "recurrence_interval",
             "is_shift",
             "shift_person_id",
             "shift_label",

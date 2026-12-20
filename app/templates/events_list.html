@@ -929,13 +929,15 @@ function buildEventRowHtml(event) {
     const category = eventIsRecurringMaster(event) ? 'recurring' : getEventTimeCategory(event);
     const meta = CATEGORY_META[category];
     const fromGoogle = rowIsGoogle(event);
-    const repeatNote = event.recurrence_freq === 'yearly'
-        ? (event.recurrence_calendar === 'hebrew' ? 'כל שנה · עברי' : 'כל שנה · לועזי')
-        : event.recurrence_freq === 'monthly'
-            ? (event.recurrence_calendar === 'hebrew' ? 'כל חודש · עברי' : 'כל חודש · לועזי')
-            : event.recurrence_freq === 'weekly'
-                ? 'כל שבוע'
-                : '';
+    const repeatNote = typeof formatRecurrenceLabel === 'function'
+        ? formatRecurrenceLabel(event)
+        : (event.recurrence_freq === 'yearly'
+            ? (event.recurrence_calendar === 'hebrew' ? 'כל שנה · עברי' : 'כל שנה · לועזי')
+            : event.recurrence_freq === 'monthly'
+                ? (event.recurrence_calendar === 'hebrew' ? 'כל חודש · עברי' : 'כל חודש · לועזי')
+                : event.recurrence_freq === 'weekly'
+                    ? 'כל שבוע'
+                    : '');
     const safeTitle = escapeHtml(event.title);
     const timeLabel = typeof formatEventTimeRange === 'function'
         ? formatEventTimeRange(event)
