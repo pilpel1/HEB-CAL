@@ -233,22 +233,6 @@ def advanced_search_events():
     return jsonify(events)
 
 
-@api.route('/events/test', methods=['GET'])
-def test_events():
-    try:
-        events = get_all_events()
-        return jsonify({
-            "status": "success",
-            "message": "החיבור תקין",
-            "events_count": len(events),
-        })
-    except Exception as exc:
-        return jsonify({
-            "status": "error",
-            "message": str(exc),
-        }), 500
-
-
 @api.route('/events/export', methods=['GET'])
 def export_events():
     payload = {

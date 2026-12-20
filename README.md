@@ -169,7 +169,7 @@ python app/main.py
 
 אימייל גוגל על משתמש הוא אופציונלי. השדה נשאר בהגדרות (זהות ומיפוי JWT של Access). כרטיסי עוזר AI מוסתרים כברירת מחדל — ראו סעיף MCP. אם מגיעה כותרת `Cf-Access-Authenticated-User-Email` (Cloudflare Access), האפליקציה יודעת למפות אותה למשתמש עם אותו אימייל. בלי הכותרת אין שינוי, ואין מסך התחברות — זה רק הכנה, לא נעילה. פירוט Access למנהל: בסעיף MCP למטה.
 
-אירוע בלי שעה נחשב כ־`REMINDER_DEFAULT_TIME` (ברירת מחדל 09:00) באזור `REMINDER_TIMEZONE` (ברירת מחדל `Asia/Jerusalem`). אין עדיין חזרות: התזכורת חלה על תאריך האירוע. כשיתווסף מודל חזרה, נקודת ההרחבה היא `occurrence_start` ב־`app/reminders/schedule.py`.
+אירוע בלי שעה נחשב כ־`REMINDER_DEFAULT_TIME` (ברירת מחדל 09:00) באזור `REMINDER_TIMEZONE` (ברירת מחדל `Asia/Jerusalem`). בסדרה חוזרת התזכורת נשלחת לכל מופע (טבלת `reminder_sends`, לפי תאריך המופע). אותו offset ואותם כללים כמו באירוע חד-פעמי. חישוב המועד הבא הוא `occurrence_start` ב־`app/reminders/schedule.py`.
 
 ### Worker (טלגרם)
 

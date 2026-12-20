@@ -34,3 +34,16 @@ def test_events_list_section_order_is_saved_with_prefs():
     assert ".events-section-drag-handle" in TABLE_CSS
     assert "sectionOrder:sectionOrder.slice()" in compact or "sectionOrder: sectionOrder.slice()" in LIST
     assert "prefs.sectionOrder" in LIST
+
+
+def test_events_list_search_a11y_and_no_debug_logs():
+    assert 'aria-label="חיפוש אירועים"' in LIST
+    assert 'aria-label="חיפוש מתקדם"' in LIST
+    assert 'aria-label="ערוך אירוע"' in LIST
+    assert 'aria-label="מחק אירוע"' in LIST
+    assert 'for="titleSearch"' in LIST
+    assert "buildCategorySeparatorHtml" not in LIST
+    assert "cancelEdit" not in LIST
+    assert "clearSearchAndLoadAll" not in LIST
+    assert "console.log" not in LIST
+    assert "!e.target.value.trim()" in LIST or "!e.target.value || !e.target.value.trim()" in LIST

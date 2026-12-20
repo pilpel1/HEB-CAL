@@ -10,9 +10,7 @@ from app.services.hebrew_format import format_hebrew_year
 from app.services.hebrew_dates import HebrewDateError, gregorian_to_hebrew, hebrew_to_gregorian, hebrew_year_options
 
 
-# הגדרת לוגים
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.DEBUG)
 
 api = Blueprint('api', __name__)
 

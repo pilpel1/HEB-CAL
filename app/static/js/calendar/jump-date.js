@@ -80,14 +80,6 @@ function fillJumpHebrewMonths(select, selected) {
     }
 }
 
-function jumpHebrewMonthNames(select) {
-    const target = select || document.getElementById('hebrewMonthSelect');
-    if (!target) {
-        return [];
-    }
-    return [...target.options].map((option) => option.textContent);
-}
-
 function setJumpCalendarMode(mode) {
     const hebrew = mode === 'hebrew';
     jumpCalendarMode = hebrew ? 'hebrew' : 'gregorian';

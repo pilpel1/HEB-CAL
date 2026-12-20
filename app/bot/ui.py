@@ -769,11 +769,6 @@ def add_reminder_screen(draft: dict, people: list[dict]) -> tuple[str, dict]:
     return "\n".join(lines), kb(rows)
 
 
-def add_reminder_people_screen(draft: dict, people: list[dict]) -> tuple[str, dict]:
-    """תאימות לשם הישן — אותו מסך בחירת אדם."""
-    return add_reminder_screen(draft, people)
-
-
 def add_reminder_person_offsets_screen(draft: dict, person: dict) -> tuple[str, dict]:
     person_id = int(person["id"])
     selected = set(_reminder_offsets(draft, person_id))

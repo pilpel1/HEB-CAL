@@ -995,10 +995,6 @@ function setCalendarDensity(mode) {
     }
 }
 
-function toggleCalendarDensity() {
-    setCalendarDensity(densityDivisor() === 9 ? 'comfortable' : 'compact');
-}
-
 function readHeaderCollapsed() {
     try {
         return localStorage.getItem('heb-cal-header-collapsed') === '1';

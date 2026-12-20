@@ -252,10 +252,6 @@ input[type="time"][data-empty] {
     display: none !important;
 }
 
-.quick-end-field .form-control {
-    min-width: 0;
-}
-
 .quick-end-toggle,
 .quick-end-clear {
     display: inline-flex;
@@ -351,22 +347,6 @@ input[type="time"][data-empty] {
     height: 2px;
     background: #c0392b;
     transform: rotate(-45deg);
-}
-
-.quick-color-swatch.color-cyan {
-    background-color: rgb(0, 255, 255);
-}
-
-.quick-color-swatch.color-yellow {
-    background-color: rgb(255, 255, 0);
-}
-
-.quick-color-swatch.color-orange {
-    background-color: rgb(255, 165, 0);
-}
-
-.quick-color-swatch.color-green {
-    background-color: rgb(0, 128, 0);
 }
 
 /* גובה המודל חסום למסך בכל רוחב — גם חלון לפטופ וגם מסך מלא.
@@ -918,20 +898,6 @@ input[type="time"][data-empty] {
     margin: 0;
 }
 
-.reminder-recipient-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.2rem 0.75rem;
-}
-
-.reminder-recipient-list label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-height: 36px;
-    margin: 0;
-}
-
 .gcal-steps {
     padding-inline-start: 1.2rem;
     margin-bottom: 0.75rem;
@@ -1399,11 +1365,6 @@ input[type="time"][data-empty] {
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
 
-.shift-color-dot.color-cyan { background-color: rgb(0, 255, 255); }
-.shift-color-dot.color-yellow { background-color: rgb(255, 255, 0); }
-.shift-color-dot.color-orange { background-color: rgb(255, 165, 0); }
-.shift-color-dot.color-green { background-color: rgb(0, 128, 0); }
-
 .shift-person-row {
     display: flex;
     align-items: flex-end;
@@ -1822,16 +1783,4 @@ input[type="time"][data-empty] {
         display: block;
         font-weight: 600;
     }
-}
-
-.update-command {
-    direction: ltr;
-    text-align: left;
-    margin: 0.75rem 0 0;
-    padding: 0.6rem 0.75rem;
-    border-radius: 0.5rem;
-    background: var(--bs-tertiary-bg, #f3f4f6);
-    font-family: ui-monospace, SFMono-Regular, monospace;
-    font-size: 0.85rem;
-    white-space: pre-wrap;
 }
