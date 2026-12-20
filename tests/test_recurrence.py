@@ -55,6 +55,7 @@ def _event(anchor: date, freq, calendar_name, **extra):
         "recurrence_calendar": calendar_name,
         "recurrence_until": extra.pop("recurrence_until", None),
         "recurrence_count": extra.pop("recurrence_count", None),
+        "recurrence_interval": extra.pop("recurrence_interval", 1),
         "reminders": [],
         **extra,
     }
@@ -204,6 +205,7 @@ def test_until_count_and_plain_event_unchanged():
     weekly_rule = clean_recurrence("weekly", "hebrew", None, None, anchor)
     assert weekly_rule["recurrence_freq"] == "weekly"
     assert weekly_rule["recurrence_calendar"] == "hebrew"
+    assert weekly_rule["recurrence_interval"] == 1
     with pytest.raises(RecurrenceError):
         clean_recurrence("daily", "gregorian", None, None, anchor)
     with pytest.raises(RecurrenceError):
@@ -281,6 +283,7 @@ def test_schema_migration_is_idempotent_and_keeps_rows(tmp_path):
     assert row["recurrence_calendar"] is None
     assert row["recurrence_until"] is None
     assert row["recurrence_count"] is None
+    assert row["recurrence_interval"] == 1
     assert conn.execute("SELECT COUNT(*) AS n FROM events").fetchone()["n"] == 1
     assert conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='event_exceptions'"

@@ -32,6 +32,7 @@
     שלישי חוזר כל שלישי, כולל מעבר חודש/שנה ומעבר שעון.
     ``recurrence_calendar`` נשמר (עברי/לועזי) אבל לא נכנס לחישוב —
     שבוע עברי הוא אותו מחזור של 7 ימים.
+    ``recurrence_interval`` N (ברירת מחדל 1) מדלג: כל N שבועות זה +7*N ימים.
 
 סיום הסדרה (מה שמגיע קודם):
     - ``until``: תאריך לועזי כולל של תחילת המופע.
@@ -56,6 +57,7 @@ from app.services.hebrew_format import format_hebrew_date
 
 MAX_OCCURRENCES = 2400
 MAX_YEAR = 2200
+MAX_INTERVAL = 99
 
 HEBREW_MONTHS = {
     1: "ניסן",
@@ -110,10 +112,41 @@ def _parse_iso(value: str | None) -> date | None:
         raise RecurrenceError("תאריך לא תקין. צריך YYYY-MM-DD") from exc
 
 
-def clean_recurrence(freq, calendar_name, until, count, anchor: date) -> dict | None:
+def _parse_interval(value) -> int:
+    """מרווח N. ריק/חסר → 1. לא שלם או מחוץ לטווח → שגיאה."""
+    if value is None or value == "":
+        return 1
+    if isinstance(value, bool) or isinstance(value, float):
+        raise RecurrenceError("מרווח החזרה חייב להיות מספר שלם")
+    try:
+        interval = int(value)
+    except (TypeError, ValueError) as exc:
+        raise RecurrenceError("מרווח החזרה חייב להיות מספר שלם") from exc
+    if interval < 1 or interval > MAX_INTERVAL:
+        raise RecurrenceError(f"מרווח החזרה חייב להיות בין 1 ל-{MAX_INTERVAL}")
+    return interval
+
+
+def _interval_or_one(value) -> int:
+    """קריאה: ערך שבור או חסר נחשב 1, בלי לזרוק (שורה ישנה)."""
+    if value is None or value == "":
+        return 1
+    try:
+        interval = int(value)
+    except (TypeError, ValueError):
+        return 1
+    if interval < 1:
+        return 1
+    if interval > MAX_INTERVAL:
+        return MAX_INTERVAL
+    return interval
+
+
+def clean_recurrence(freq, calendar_name, until, count, anchor: date, interval=1) -> dict | None:
     """מאמת כלל חזרה. ``None`` = אין חזרה.
 
     ``freq`` ריק / none / null נחשב "בלי חזרה".
+    ``interval`` ברירת מחדל 1 (כל שבוע/חודש/שנה, כמו לפני העמודה).
     """
     if freq is None or freq is False:
         return None
@@ -147,6 +180,7 @@ def clean_recurrence(freq, calendar_name, until, count, anchor: date) -> dict | 
         "recurrence_calendar": calendar_text,
         "recurrence_until": until_date.isoformat() if until_date else None,
         "recurrence_count": count_value,
+        "recurrence_interval": _parse_interval(interval),
     }
 
 
@@ -166,16 +200,77 @@ def recurrence_fields(event: dict) -> dict:
             count = None
     else:
         count = None
+    interval = _interval_or_one(event.get("recurrence_interval")) if freq else 1
     return {
         "recurrence_freq": freq,
         "recurrence_calendar": calendar_name,
         "recurrence_until": until,
         "recurrence_count": count,
+        "recurrence_interval": interval,
     }
 
 
 def is_recurring(event: dict) -> bool:
     return recurrence_fields(event)["recurrence_freq"] in FREQS
+
+
+def format_recurrence_label(event: dict | None = None, *, freq=None, calendar=None, interval=1) -> str:
+    """תווית עברית: «כל שבוע», «כל שבועיים», «כל 3 חודשים (עברי)»."""
+    if event is not None:
+        rule = recurrence_fields(event)
+        freq = rule["recurrence_freq"]
+        calendar = rule["recurrence_calendar"]
+        interval = rule["recurrence_interval"]
+    if freq not in FREQS:
+        return ""
+    interval = _interval_or_one(interval)
+    if freq == "weekly":
+        if interval == 1:
+            return "כל שבוע"
+        if interval == 2:
+            return "כל שבועיים"
+        return f"כל {interval} שבועות"
+    if freq == "monthly":
+        if interval == 1:
+            body = "כל חודש"
+        elif interval == 2:
+            body = "כל חודשיים"
+        else:
+            body = f"כל {interval} חודשים"
+    else:
+        if interval == 1:
+            body = "כל שנה"
+        elif interval == 2:
+            body = "כל שנתיים"
+        else:
+            body = f"כל {interval} שנים"
+    cal = "עברי" if calendar == "hebrew" else "לועזי"
+    if interval == 1:
+        return f"{body} · {cal}"
+    return f"{body} ({cal})"
+
+
+def to_rrule(event: dict) -> str | None:
+    """RRULE ללוח לועזי (וגם שבועי). חודשי/שנתי עברי בלי RFC 5545 — None.
+
+    ``INTERVAL`` נכתב רק כש-N>1. ``UNTIL`` הוא תאריך המופע האחרון (YYYYMMDD).
+    """
+    rule = recurrence_fields(event)
+    freq = rule["recurrence_freq"]
+    if freq not in FREQS:
+        return None
+    calendar_name = rule["recurrence_calendar"] or "gregorian"
+    if freq != "weekly" and calendar_name == "hebrew":
+        return None
+    parts = [f"FREQ={freq.upper()}"]
+    interval = rule["recurrence_interval"]
+    if interval > 1:
+        parts.append(f"INTERVAL={interval}")
+    if rule["recurrence_count"]:
+        parts.append(f"COUNT={rule['recurrence_count']}")
+    if rule["recurrence_until"]:
+        parts.append(f"UNTIL={str(rule['recurrence_until']).replace('-', '')[:8]}")
+    return "RRULE:" + ";".join(parts)
 
 
 def hebrew_display(day: date) -> str:
@@ -224,24 +319,26 @@ def _hebrew_add_years(anchor: HebrewDate, years: int) -> HebrewDate:
     return moved
 
 
-def nth_start(anchor: date, freq: str, calendar_name: str, index: int) -> date:
-    """המופע ה-index (0 = העוגן עצמו)."""
+def nth_start(anchor: date, freq: str, calendar_name: str, index: int, interval: int = 1) -> date:
+    """המופע ה-index (0 = העוגן עצמו). ``interval`` מדלג N יחידות מהעוגן."""
     if index < 0:
         raise RecurrenceError("אינדקס מופע שלילי")
     if index == 0:
         return anchor
+    step = _interval_or_one(interval)
+    steps = index * step
     if freq == "weekly":
-        return anchor + timedelta(days=7 * index)
+        return anchor + timedelta(days=7 * steps)
     if calendar_name == "hebrew":
         heb = _hebrew_anchor(anchor)
         if freq == "yearly":
-            moved = _hebrew_add_years(heb, index)
+            moved = _hebrew_add_years(heb, steps)
         else:
-            moved = heb.add(months=index, rounding=Rounding.PREVIOUS_DAY)
+            moved = heb.add(months=steps, rounding=Rounding.PREVIOUS_DAY)
         return _heb_to_date(moved)
     if freq == "yearly":
-        return _greg_add_years(anchor, index)
-    return _greg_add_months(anchor, index)
+        return _greg_add_years(anchor, steps)
+    return _greg_add_months(anchor, steps)
 
 
 def iter_starts(event: dict):
@@ -261,10 +358,11 @@ def iter_starts(event: dict):
     until = _parse_iso(rule["recurrence_until"]) if rule["recurrence_until"] else None
     count = rule["recurrence_count"]
     calendar_name = rule["recurrence_calendar"] or "gregorian"
+    interval = rule["recurrence_interval"]
     for index in range(MAX_OCCURRENCES):
         if count is not None and index >= count:
             return
-        start = nth_start(anchor, freq, calendar_name, index)
+        start = nth_start(anchor, freq, calendar_name, index, interval)
         if start.year > MAX_YEAR:
             return
         if until and start > until:

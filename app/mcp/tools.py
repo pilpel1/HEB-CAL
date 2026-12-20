@@ -84,6 +84,7 @@ def _recurrence_out(event: dict) -> dict | None:
         "calendar": rule["recurrence_calendar"],
         "until": rule["recurrence_until"],
         "count": rule["recurrence_count"],
+        "interval": rule["recurrence_interval"],
     }
 
 
@@ -213,6 +214,8 @@ def _recurrence_payload(value, data: dict) -> None:
     data["recurrence_calendar"] = value.get("calendar")
     data["recurrence_until"] = value.get("until")
     data["recurrence_count"] = value.get("count")
+    if "interval" in value:
+        data["recurrence_interval"] = value.get("interval")
 
 
 def _text_or_none(value, field: str):
@@ -419,12 +422,16 @@ _SCOPE = {
 }
 _RECURRENCE = {
     "type": ["object", "null"],
-    "description": "null מבטל חזרה. weekly = כל 7 ימים. calendar: hebrew או gregorian לחודשי ושנתי",
+    "description": (
+        "null מבטל חזרה. weekly = כל 7 ימים. calendar: hebrew או gregorian לחודשי ושנתי. "
+        "interval אופציונלי (ברירת מחדל 1): כל N שבועות/חודשים/שנים"
+    ),
     "properties": {
         "freq": {"type": "string", "enum": ["weekly", "monthly", "yearly"]},
         "calendar": {"type": "string", "enum": ["gregorian", "hebrew"]},
         "until": {"type": ["string", "null"], "pattern": r"^\d{4}-\d{2}-\d{2}$"},
         "count": {"type": ["integer", "null"], "minimum": 1},
+        "interval": {"type": "integer", "minimum": 1, "maximum": 99, "description": "כל N יחידות. ברירת מחדל 1"},
     },
     "required": ["freq"],
     "additionalProperties": False,

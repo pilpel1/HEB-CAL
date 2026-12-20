@@ -58,6 +58,7 @@ def _event_from_row(row) -> dict:
         "recurrence_calendar": row.get("recurrence_calendar"),
         "recurrence_until": row.get("recurrence_until"),
         "recurrence_count": row.get("recurrence_count"),
+        "recurrence_interval": row.get("recurrence_interval") or 1,
         "exceptions": row.get("exceptions") or [],
     }
 

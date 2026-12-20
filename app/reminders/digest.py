@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from app.bot.query import collect_list
 from app.reminders.repository import list_people
 from app.reminders.schedule import reminder_timezone
+from app.services.recurrence import format_recurrence_label
 from app.services.shifts import weekday_index
 from app.users.table import quote_people_table, resolve_people_table
 
@@ -101,7 +102,7 @@ def format_digest_event(event: dict, people: dict) -> str:
             parts.append(esc(clock))
         parts.append(esc(visible_name(event)))
         if event.get("recurring") or event.get("recurrence_freq"):
-            parts.append("חוזר")
+            parts.append(format_recurrence_label(event) or "חוזר")
     return "• " + " | ".join(parts)
 
 

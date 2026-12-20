@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from app.bot.query import PAGE_SIZE, PEOPLE_PAGE, clamp_page
 from app.bot.textutil import clip, code, esc
 from app.reminders.schedule import PRESET_OFFSETS, offset_label
-from app.services.recurrence import hebrew_display
+from app.services.recurrence import format_recurrence_label, hebrew_display
 from app.services.shifts import (
     WEEKDAY_NAMES,
     hebrew_day_month,
@@ -422,7 +422,7 @@ def _event_line(
     if event.get("is_shift"):
         bits.append("משמרת · " + esc(_person_name(people, event.get("shift_person_id"))))
     elif event.get("recurring") or event.get("recurrence_freq"):
-        bits.append("חוזר")
+        bits.append(format_recurrence_label(event) or "חוזר")
     lines = [f"{marker} <b>{title}</b>", f"  {' · '.join(bits)}"]
     if with_description:
         blurb = _one_line(event.get("description"), SEARCH_BLURB)
@@ -582,6 +582,10 @@ def event_screen(event: dict, people: dict, focus: date | None = None) -> tuple[
         short = description if len(description) <= 400 else description[:399] + "…"
         lines.append(esc(short))
     recurring = bool(event.get("recurrence_freq"))
+    if recurring:
+        label = format_recurrence_label(event)
+        if label:
+            lines.append(label)
     if event.get("gcal_source_id"):
         lines.append("מיומן גוגל. לעריכה ביומן גוגל.")
         lines.append("")

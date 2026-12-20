@@ -104,8 +104,22 @@
                                 <option value="weekly">כל שבוע</option>
                                 <option value="monthly">כל חודש</option>
                                 <option value="yearly">כל שנה</option>
+                                <option value="custom">אחר</option>
                             </select>
                             <select id="quick_recurrence_calendar" class="form-select form-select-sm" hidden>
+                                <option value="gregorian">לועזי</option>
+                                <option value="hebrew">עברי</option>
+                            </select>
+                        </div>
+                        <div class="quick-recurrence-line quick-recurrence-custom" id="quick_recurrence_custom" hidden>
+                            <label class="form-label" for="quick_recurrence_interval">כל</label>
+                            <input type="number" id="quick_recurrence_interval" class="form-control form-control-sm" dir="ltr" min="2" max="99" value="2" inputmode="numeric" aria-label="מרווח חזרה">
+                            <select id="quick_recurrence_unit" class="form-select form-select-sm" aria-label="יחידת חזרה">
+                                <option value="weekly">שבועות</option>
+                                <option value="monthly">חודשים</option>
+                                <option value="yearly">שנים</option>
+                            </select>
+                            <select id="quick_recurrence_custom_calendar" class="form-select form-select-sm" hidden aria-label="לוח החזרה">
                                 <option value="gregorian">לועזי</option>
                                 <option value="hebrew">עברי</option>
                             </select>

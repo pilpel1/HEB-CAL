@@ -70,6 +70,8 @@ def _master_row(event: dict) -> dict:
         "occurrence_date": (event.get("gregorian_date") or "")[:10],
         "recurring": bool(rule_freq),
         "recurrence_freq": rule_freq,
+        "recurrence_calendar": event.get("recurrence_calendar"),
+        "recurrence_interval": event.get("recurrence_interval") or 1,
         "is_shift": 1 if event.get("is_shift") else 0,
         "shift_person_id": event.get("shift_person_id"),
         "shift_label": event.get("shift_label"),

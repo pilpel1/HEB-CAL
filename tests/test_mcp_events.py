@@ -87,6 +87,7 @@ def test_weekly_series_occurrence_edit_and_delete_match_rest(app, client):
     })
     event_id = created["event"]["id"]
     assert created["event"]["recurrence"]["freq"] == "weekly"
+    assert created["event"]["recurrence"]["interval"] == 1
 
     missing = tool_error(client, token, "update_event", {"event_id": event_id, "title": "בלי scope"})
     assert missing["code"] == "scope_required"
@@ -274,3 +275,47 @@ def test_delete_series_and_validation_errors(app, client):
     assert tool_error(client, token, "create_event", {"title": " ", "date": "2026-12-01"})["code"] == "invalid_input"
     assert tool_error(client, token, "list_events", {"from": "2026-12-02", "to": "2026-12-01"})["code"] == "invalid_input"
     assert tool_error(client, token, "create_event", {"title": "רחוק", "date": "לא תאריך"})["code"] == "invalid_input"
+
+
+def test_recurrence_interval_create_update_read(app, client):
+    token = _setup(app)
+    created = ok(client, token, "create_event", {
+        "title": "כל שבועיים",
+        "date": "2026-12-01",
+        "recurrence": {"freq": "weekly", "interval": 2, "count": 4},
+    })
+    event_id = created["event"]["id"]
+    assert created["event"]["recurrence"]["interval"] == 2
+    listed = ok(client, token, "list_events", {"from": "2026-12-01", "to": "2026-12-29"})
+    assert [row["gregorian_date"] for row in listed["events"]] == [
+        "2026-12-01",
+        "2026-12-15",
+        "2026-12-29",
+    ]
+    fetched = ok(client, token, "get_event", {"event_id": event_id})
+    assert fetched["event"]["recurrence"]["interval"] == 2
+
+    ok(client, token, "update_event", {
+        "event_id": event_id,
+        "scope": "occurrence",
+        "occurrence_date": "2026-12-01",
+        "title": "חריג",
+    })
+    updated = ok(client, token, "update_event", {
+        "event_id": event_id,
+        "scope": "all",
+        "recurrence": {"freq": "monthly", "calendar": "hebrew", "interval": 3},
+    })
+    assert updated["event"]["recurrence"]["freq"] == "monthly"
+    assert updated["event"]["recurrence"]["calendar"] == "hebrew"
+    assert updated["event"]["recurrence"]["interval"] == 3
+    assert updated["exceptions_cleared"] is True
+    assert _rest(client, event_id)["recurrence_interval"] == 3
+    assert _rest(client, event_id)["exceptions"] == []
+
+    rejected = tool_error(client, token, "create_event", {
+        "title": "רע",
+        "date": "2026-12-01",
+        "recurrence": {"freq": "weekly", "interval": 0},
+    })
+    assert rejected["code"] == "invalid_input"

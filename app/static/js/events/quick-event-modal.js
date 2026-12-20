@@ -271,8 +271,11 @@ function recurrenceCalendarForDateEntry(source, touched) {
     return source;
 }
 
-function recurrenceCalendarVisible(freq) {
-    return Boolean(freq) && freq !== 'weekly';
+function recurrenceCalendarVisible(freq, unit) {
+    if (freq === 'custom') {
+        return unit === 'monthly' || unit === 'yearly';
+    }
+    return Boolean(freq) && freq !== 'weekly' && freq !== 'custom';
 }
 
 function applyRecurrenceCalendarDefault() {
@@ -281,10 +284,13 @@ function applyRecurrenceCalendarDefault() {
         return;
     }
     const calendar = document.getElementById('quick_recurrence_calendar');
-    if (!calendar || calendar.disabled) {
-        return;
+    const customCalendar = document.getElementById('quick_recurrence_custom_calendar');
+    if (calendar && !calendar.disabled) {
+        calendar.value = next;
     }
-    calendar.value = next;
+    if (customCalendar && !customCalendar.disabled) {
+        customCalendar.value = next;
+    }
 }
 
 function noteDateEntry(source) {
@@ -489,6 +495,10 @@ function recurrenceEndMode(eventData) {
 function syncRecurrenceControls() {
     const freq = document.getElementById('quick_recurrence_freq');
     const calendar = document.getElementById('quick_recurrence_calendar');
+    const customRow = document.getElementById('quick_recurrence_custom');
+    const interval = document.getElementById('quick_recurrence_interval');
+    const unit = document.getElementById('quick_recurrence_unit');
+    const customCalendar = document.getElementById('quick_recurrence_custom_calendar');
     const endRow = document.getElementById('quick_recurrence_end_row');
     const mode = document.getElementById('quick_recurrence_end_mode');
     const until = document.getElementById('quick_recurrence_until');
@@ -496,14 +506,26 @@ function syncRecurrenceControls() {
     if (!freq || !calendar || !endRow || !mode || !until || !count) {
         return;
     }
+    const custom = freq.value === 'custom';
     const repeating = Boolean(freq.value);
-    calendar.hidden = !recurrenceCalendarVisible(freq.value);
+    if (customRow) {
+        customRow.hidden = !custom;
+    }
+    const unitValue = unit?.value || 'weekly';
+    calendar.hidden = !recurrenceCalendarVisible(freq.value, unitValue);
+    if (customCalendar) {
+        customCalendar.hidden = !recurrenceCalendarVisible('custom', unitValue);
+        if (!customCalendar.hidden && calendar.value) {
+            customCalendar.value = calendar.value;
+        }
+    }
     endRow.hidden = !repeating;
     until.hidden = !repeating || mode.value !== 'until';
     count.hidden = !repeating || mode.value !== 'count';
     const wrap = document.getElementById('quick_recurrence');
     if (wrap) {
-        wrap.classList.toggle('is-repeating', repeating);
+        wrap.classList.toggle('is-repeating', repeating && !custom);
+        wrap.classList.toggle('is-custom', custom);
         wrap.classList.toggle('has-end-value', repeating && mode.value !== 'never');
     }
     const scope = document.getElementById('quick_recurrence_scope');
@@ -511,6 +533,15 @@ function syncRecurrenceControls() {
     const lockRule = Boolean(occurrenceOnly);
     freq.disabled = lockRule;
     calendar.disabled = lockRule;
+    if (interval) {
+        interval.disabled = lockRule;
+    }
+    if (unit) {
+        unit.disabled = lockRule;
+    }
+    if (customCalendar) {
+        customCalendar.disabled = lockRule;
+    }
     mode.disabled = lockRule;
     until.disabled = lockRule;
     count.disabled = lockRule;
@@ -542,16 +573,32 @@ function setRecurrenceScopeVisible(show, which) {
 function applyRecurrenceFields(eventData) {
     const freq = document.getElementById('quick_recurrence_freq');
     const calendar = document.getElementById('quick_recurrence_calendar');
+    const interval = document.getElementById('quick_recurrence_interval');
+    const unit = document.getElementById('quick_recurrence_unit');
+    const customCalendar = document.getElementById('quick_recurrence_custom_calendar');
     const mode = document.getElementById('quick_recurrence_end_mode');
     const until = document.getElementById('quick_recurrence_until');
     const count = document.getElementById('quick_recurrence_count');
     if (!freq || !calendar || !mode || !until || !count) {
         return;
     }
-    freq.value = eventData.recurrence_freq || '';
-    calendar.value = eventData.recurrence_calendar === 'hebrew' ? 'hebrew' : 'gregorian';
-    recurrenceCalendarTouched = Boolean(eventData.recurrence_freq);
-    if (!eventData.recurrence_freq) {
+    const savedFreq = eventData.recurrence_freq || '';
+    const savedInterval = Math.max(1, parseInt(eventData.recurrence_interval, 10) || 1);
+    const isCustom = Boolean(savedFreq) && savedInterval > 1;
+    freq.value = isCustom ? 'custom' : savedFreq;
+    if (unit) {
+        unit.value = savedFreq || 'weekly';
+    }
+    if (interval) {
+        interval.value = String(isCustom ? savedInterval : 2);
+    }
+    const calValue = eventData.recurrence_calendar === 'hebrew' ? 'hebrew' : 'gregorian';
+    calendar.value = calValue;
+    if (customCalendar) {
+        customCalendar.value = calValue;
+    }
+    recurrenceCalendarTouched = Boolean(savedFreq);
+    if (!savedFreq) {
         dateEntrySource = null;
     }
     mode.value = recurrenceEndMode(eventData);
@@ -561,23 +608,40 @@ function applyRecurrenceFields(eventData) {
 }
 
 function readRecurrenceFields() {
-    const freq = document.getElementById('quick_recurrence_freq')?.value || '';
-    if (!freq) {
+    const selected = document.getElementById('quick_recurrence_freq')?.value || '';
+    if (!selected) {
         return {
             recurrence_freq: '',
             recurrence_calendar: null,
             recurrence_until: null,
             recurrence_count: null,
+            recurrence_interval: 1,
         };
     }
+    const custom = selected === 'custom';
+    let freq = selected;
+    let interval = 1;
+    if (custom) {
+        freq = document.getElementById('quick_recurrence_unit')?.value || 'weekly';
+        const raw = parseInt(document.getElementById('quick_recurrence_interval')?.value, 10);
+        interval = Number.isInteger(raw) && raw >= 1 ? raw : 2;
+        if (interval < 2) {
+            interval = 1;
+        }
+    }
+    const calendarEl = custom
+        ? (document.getElementById('quick_recurrence_custom_calendar')
+            || document.getElementById('quick_recurrence_calendar'))
+        : document.getElementById('quick_recurrence_calendar');
     const mode = document.getElementById('quick_recurrence_end_mode')?.value || 'never';
     const untilValue = document.getElementById('quick_recurrence_until')?.value || '';
     const countRaw = document.getElementById('quick_recurrence_count')?.value || '';
     return {
         recurrence_freq: freq,
-        recurrence_calendar: document.getElementById('quick_recurrence_calendar')?.value || 'gregorian',
+        recurrence_calendar: calendarEl?.value || 'gregorian',
         recurrence_until: mode === 'until' ? (untilValue || null) : null,
         recurrence_count: mode === 'count' ? Number(countRaw) : null,
+        recurrence_interval: interval,
     };
 }
 
@@ -1112,11 +1176,33 @@ function initQuickEventModal() {
     const recurrenceFreq = document.getElementById('quick_recurrence_freq');
     const recurrenceMode = document.getElementById('quick_recurrence_end_mode');
     if (recurrenceFreq) {
-        recurrenceFreq.addEventListener('change', syncRecurrenceControls);
+        recurrenceFreq.addEventListener('change', () => {
+            if (recurrenceFreq.value === 'custom') {
+                const interval = document.getElementById('quick_recurrence_interval');
+                if (interval && (!interval.value || Number(interval.value) < 2)) {
+                    interval.value = '2';
+                }
+            }
+            syncRecurrenceControls();
+        });
     }
     document.getElementById('quick_recurrence_calendar')?.addEventListener('change', () => {
         recurrenceCalendarTouched = true;
+        const customCalendar = document.getElementById('quick_recurrence_custom_calendar');
+        const calendar = document.getElementById('quick_recurrence_calendar');
+        if (customCalendar && calendar) {
+            customCalendar.value = calendar.value;
+        }
     });
+    document.getElementById('quick_recurrence_custom_calendar')?.addEventListener('change', () => {
+        recurrenceCalendarTouched = true;
+        const customCalendar = document.getElementById('quick_recurrence_custom_calendar');
+        const calendar = document.getElementById('quick_recurrence_calendar');
+        if (customCalendar && calendar) {
+            calendar.value = customCalendar.value;
+        }
+    });
+    document.getElementById('quick_recurrence_unit')?.addEventListener('change', syncRecurrenceControls);
     if (recurrenceMode) {
         recurrenceMode.addEventListener('change', syncRecurrenceControls);
     }
@@ -1168,6 +1254,13 @@ function initQuickEventModal() {
                 return;
             }
         }
+        if (eventData.recurrence_freq) {
+            const interval = eventData.recurrence_interval;
+            if (!Number.isInteger(interval) || interval < 1) {
+                alert('מרווח החזרה חייב להיות מספר שלם חיובי');
+                return;
+            }
+        }
         if (eventData.recurrence_freq && document.getElementById('quick_recurrence_end_mode')?.value === 'until' && !eventData.recurrence_until) {
             alert('חסר תאריך סיום');
             return;
@@ -1180,6 +1273,7 @@ function initQuickEventModal() {
             eventData.recurrence_freq = '';
             eventData.recurrence_until = null;
             eventData.recurrence_count = null;
+            eventData.recurrence_interval = 1;
         }
         const scope = currentEditScope();
         if (!eventData.is_shift && scope === 'occurrence' && quickOccurrenceSnapshot?.occurrence_date) {

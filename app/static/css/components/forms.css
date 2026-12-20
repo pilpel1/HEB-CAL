@@ -645,6 +645,23 @@ input[type="time"][data-empty] {
     grid-column: auto;
 }
 
+.quick-recurrence-custom {
+    grid-template-columns: auto minmax(3.25rem, 4.5rem) minmax(0, 1fr);
+}
+
+.quick-recurrence-custom:has(#quick_recurrence_custom_calendar:not([hidden])) {
+    grid-template-columns: auto minmax(3.25rem, 4.5rem) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.quick-recurrence-custom[hidden] {
+    display: none;
+}
+
+#quick_recurrence_interval {
+    min-width: 0;
+    text-align: center;
+}
+
 .quick-recurrence-scope {
     display: flex;
     gap: 0.4rem;

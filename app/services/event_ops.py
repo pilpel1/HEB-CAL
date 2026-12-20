@@ -63,13 +63,15 @@ def recurrence_from_payload(data: dict, gregorian_date: str):
         calendar_name = data.get("recurrence_calendar")
         until = data.get("recurrence_until")
         count = data.get("recurrence_count")
+        interval = data.get("recurrence_interval")
     else:
         freq = source.get("freq")
         calendar_name = source.get("calendar")
         until = source.get("until")
         count = source.get("count")
+        interval = source.get("interval", source.get("recurrence_interval"))
     try:
-        return clean_recurrence(freq, calendar_name, until, count, anchor)
+        return clean_recurrence(freq, calendar_name, until, count, anchor, interval)
     except RecurrenceError as exc:
         raise EventOpError(str(exc)) from exc
 
@@ -80,9 +82,14 @@ def identity_changed(old: dict, gregorian_date: str, rule) -> bool:
     old_rule = recurrence_fields(old)
     new_freq = None if rule is None or rule == "keep" else rule.get("recurrence_freq")
     new_cal = None if rule is None or rule == "keep" else rule.get("recurrence_calendar")
+    new_interval = 1 if rule is None or rule == "keep" else (rule.get("recurrence_interval") or 1)
     if rule == "keep":
         return False
-    return old_rule["recurrence_freq"] != new_freq or old_rule["recurrence_calendar"] != new_cal
+    return (
+        old_rule["recurrence_freq"] != new_freq
+        or old_rule["recurrence_calendar"] != new_cal
+        or old_rule["recurrence_interval"] != new_interval
+    )
 
 
 def manual_shift(data: dict):
@@ -170,7 +177,7 @@ def occurrence_payload(event: dict, occurrence_date: str):
         for key in (
             "id", "title", "gregorian_date", "hebrew_date", "time", "description",
             "end_date", "color", "recurrence_freq", "recurrence_calendar",
-            "recurrence_until", "recurrence_count", "reminders",
+            "recurrence_until", "recurrence_count", "recurrence_interval", "reminders",
         )
     }
     return payload
