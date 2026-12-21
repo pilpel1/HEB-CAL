@@ -349,6 +349,23 @@ input[type="time"][data-empty] {
     transform: rotate(-45deg);
 }
 
+/* צבעי ברירת מחדל בבורר (מודל אירוע + צבע אדם). JS מוסיף color-* ומגבה ב-inline. */
+.quick-color-swatch.color-cyan {
+    background-color: rgb(0, 255, 255);
+}
+
+.quick-color-swatch.color-yellow {
+    background-color: rgb(255, 255, 0);
+}
+
+.quick-color-swatch.color-orange {
+    background-color: rgb(255, 165, 0);
+}
+
+.quick-color-swatch.color-green {
+    background-color: rgb(0, 128, 0);
+}
+
 /* גובה המודל חסום למסך בכל רוחב — גם חלון לפטופ וגם מסך מלא.
    הטופס עוטף את הגוף ואת הפוטר, אז בלי min-height:0 הגוף לא מתכווץ:
    תזכורת / תאריך סיום / חזרה נחתכים, והכפתורים למטה לא נגישים.

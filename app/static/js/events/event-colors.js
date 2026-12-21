@@ -81,11 +81,12 @@ function paintColorPicker(picker, colors) {
         button.type = 'button';
         button.className = 'quick-color-swatch';
         const code = color.color_code || '';
-        if (NAMED_EVENT_SWATCH[String(code).toLowerCase()]) {
-            button.classList.add(`color-${String(code).toLowerCase()}`);
-        } else {
-            button.style.backgroundColor = eventColorSwatchCss(code);
+        const named = String(code).toLowerCase();
+        if (NAMED_EVENT_SWATCH[named]) {
+            button.classList.add(`color-${named}`);
         }
+        // תמיד inline: ב-1.0.41 נמחקו כללי CSS של color-* כקוד מת, והעיגולים נשארו אפורים.
+        button.style.backgroundColor = eventColorSwatchCss(code);
         button.dataset.color = code;
         const label = color.name || code;
         button.title = label;

@@ -233,3 +233,34 @@ def test_event_form_gets_colors_from_api_not_hardcoded_swatches(client):
     assert "light_background_from_hex" in (REPO / "app/services/colors.py").read_text(
         encoding="utf-8"
     )
+
+
+NAMED_SWATCH_RGB = {
+    "cyan": "rgb(0, 255, 255)",
+    "yellow": "rgb(255, 255, 0)",
+    "orange": "rgb(255, 165, 0)",
+    "green": "rgb(0, 128, 0)",
+}
+
+
+def test_named_color_swatches_are_painted_not_gray():
+    """עיגולי ברירת מחדל במודל. 1.0.41 מחק את כללי CSS והשאיר אותם אפורים."""
+    js = (REPO / "app/static/js/events/event-colors.js").read_text(encoding="utf-8")
+    css = (REPO / "app/static/css/components/forms.css").read_text(encoding="utf-8")
+    render = (REPO / "app/static/js/calendar/event-render.js").read_text(encoding="utf-8")
+    listing = (REPO / "app/templates/events_list.html").read_text(encoding="utf-8")
+    paint = js.split("function paintColorPicker", 1)[1].split("\nfunction ", 1)[0]
+    assert "button.style.backgroundColor = eventColorSwatchCss(code)" in paint
+    assert "else {\n            button.style.backgroundColor" not in paint
+    assert "function parseColorRGB" in render
+    assert "function eventChipFill" in render
+    assert "background-color: ${fill}" in render
+    assert "const colorMap" in listing
+    for code, rgb in NAMED_SWATCH_RGB.items():
+        assert f"{code}:" in js
+        assert rgb in js
+        assert f".quick-color-swatch.color-{code}" in css
+        assert rgb in css
+        r, g, b = rgb[4:-1].split(", ")
+        assert f"{code}: [{r}, {g}, {b}]" in render
+        assert f"'{code}': [{r}, {g}, {b}]" in listing
