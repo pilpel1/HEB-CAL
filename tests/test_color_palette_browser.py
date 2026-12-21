@@ -70,8 +70,16 @@ def test_custom_color_shows_in_person_picker_and_survives_delete(live_server):
         custom = page.locator('#personColorPicker [data-color="#ffcc88"]')
         expect(custom).to_have_count(1)
         expect(page.locator("#settingsColorsList")).to_contain_text("כתום בהיר")
-        for code in ("cyan", "yellow", "orange", "green"):
-            expect(page.locator(f'#personColorPicker [data-color="{code}"]')).to_have_count(1)
+        named_rgb = {
+            "cyan": "rgb(0, 255, 255)",
+            "yellow": "rgb(255, 255, 0)",
+            "orange": "rgb(255, 165, 0)",
+            "green": "rgb(0, 128, 0)",
+        }
+        for code, rgb in named_rgb.items():
+            swatch = page.locator(f'#personColorPicker [data-color="{code}"]')
+            expect(swatch).to_have_count(1)
+            expect(swatch).to_have_css("background-color", rgb)
 
         held.pop().continue_()
         page.wait_for_timeout(400)
@@ -126,6 +134,10 @@ def test_custom_color_shows_in_person_picker_and_survives_delete(live_server):
 
         page.goto(live_server + "/", wait_until="domcontentloaded")
         expect(page.locator('#quickEventModal [data-color="#ffcc88"]')).to_have_count(1)
+        for code, rgb in named_rgb.items():
+            swatch = page.locator(f'#quickEventModal [data-color="{code}"]')
+            expect(swatch).to_have_count(1)
+            expect(swatch).to_have_css("background-color", rgb)
         page.goto(live_server + "/events_list", wait_until="domcontentloaded")
         option = page.locator('#colorSearch option[value="#ffcc88"]')
         expect(option).to_have_count(1)
