@@ -54,7 +54,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const addEventFromCalendarBtn = document.getElementById('addEventFromCalendarBtn');
     if (addEventFromCalendarBtn) {
         addEventFromCalendarBtn.addEventListener('click', () => {
-            openQuickEventModal(typeof getTodayDateStr === 'function' ? getTodayDateStr() : formatDate(new Date()));
+            const dateStr = typeof defaultNewEventDate === 'function'
+                ? defaultNewEventDate()
+                : (typeof getTodayDateStr === 'function' ? getTodayDateStr() : formatDate(new Date()));
+            openQuickEventModal(dateStr);
         });
     }
 });

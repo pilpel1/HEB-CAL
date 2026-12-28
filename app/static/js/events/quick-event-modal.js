@@ -1078,10 +1078,10 @@ function initQuickEventModal() {
         calendarRoot.addEventListener('click', (event) => {
             const cell = event.target.closest('td[data-date]');
             const compact = typeof isCompactCalendar === 'function' && isCompactCalendar();
-            const desktopAgenda = typeof isDesktopAgenda === 'function' && isDesktopAgenda();
-            // בטלפון כל לחיצה על היום (כולל צ'יפ ו-"+N") רק בוחרת אותו. הוספה: "הוסף" בפאנל.
-            // בדסקטופ לחיצה על היום בוחרת אותו בפאנל; לחיצה על אירוע ממשיכה לעריכה.
-            if (cell && (compact || desktopAgenda)) {
+            // בכל רוחב: לחיצה על היום בוחרת אותו (גם בלי פאנל, 481–991). כפתור + בסרגל
+            // ו«הוסף» בפאנל נפתחים על אותו תאריך. בטלפון לא פותחים מודל מכאן.
+            // בדסקטופ לחיצה על אירוע ממשיכה לעריכה.
+            if (cell) {
                 // בלי גלילה: הזזת השורה בין שני הקליקים של דאבל-קליק מפספסת את הצ'יפ
                 selectAgendaDay(cell.getAttribute('data-date'));
             }
