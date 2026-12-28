@@ -53,7 +53,7 @@ def test_desktop_agenda_is_side_column_only_from_992(client):
     assert "removeAttribute('data-cal-density')" not in agenda
     assert "root.dataset.calDensity" in agenda
     assert "showsDayAgenda()" in weeks
-    assert "isDesktopAgenda()" in modal
+    assert "selectAgendaDay(cell.getAttribute('data-date'))" in modal
     # בטלפון עדיין חוזרים לפני עריכת צ'יפ; בדסקטופ הבחירה לא בולעת את הלחיצה על אירוע
     click = modal.split("calendarRoot.addEventListener('click'", 1)[1].split(
         "calendarRoot.addEventListener('dblclick'", 1

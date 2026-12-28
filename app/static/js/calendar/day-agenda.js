@@ -1212,6 +1212,18 @@ function renderDayAgenda(dateStr) {
     syncAgendaSelection();
 }
 
+/** תאריך ברירת מחדל לאירוע חדש: היום הנבחר בלוח, ואם אין בחירה — היום. */
+function defaultNewEventDate() {
+    const selected = (typeof infiniteCalendar !== 'undefined' && infiniteCalendar.agendaDate) || '';
+    if (selected) {
+        return selected;
+    }
+    if (typeof getTodayDateStr === 'function') {
+        return getTodayDateStr();
+    }
+    return typeof formatDate === 'function' ? formatDate(new Date()) : '';
+}
+
 function selectAgendaDay(dateStr, options) {
     if (!document.getElementById('day-agenda') || !dateStr) {
         return;
@@ -1253,8 +1265,7 @@ function initDayAgenda() {
     }
 
     document.getElementById('day-agenda-add')?.addEventListener('click', () => {
-        const dateStr = infiniteCalendar.agendaDate || getTodayDateStr();
-        openQuickEventModal(dateStr);
+        openQuickEventModal(defaultNewEventDate());
     });
 
     document.getElementById('day-agenda-list')?.addEventListener('click', (event) => {
